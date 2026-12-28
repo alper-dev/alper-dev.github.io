@@ -60,6 +60,7 @@ export default function Wall({ supabaseUrl, supabaseAnonKey }: Props) {
   const [owned, setOwned] = useState<Record<string, string>>({});
   const [deleting, setDeleting] = useState<string | null>(null);
   const [deleteError, setDeleteError] = useState<string | null>(null);
+  const [pendingDelete, setPendingDelete] = useState<WallPost | null>(null);
 
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const drawingRef = useRef(false);
@@ -120,6 +121,15 @@ export default function Wall({ supabaseUrl, supabaseAnonKey }: Props) {
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [sb]);
+
+  useEffect(() => {
+    if (!pendingDelete) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") setPendingDelete(null);
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [pendingDelete]);
 
   function clearCanvas() {
     const canvas = canvasRef.current;
@@ -195,7 +205,7 @@ export default function Wall({ supabaseUrl, supabaseAnonKey }: Props) {
   async function deletePost(post: WallPost) {
     const token = owned[post.id];
     if (!token || deleting) return;
-    if (!window.confirm("Delete this post?")) return;
+    setPendingDelete(null);
     setDeleting(post.id);
     setDeleteError(null);
     const { data, error } = await sb.functions.invoke("delete-wall-post", {
@@ -444,7 +454,7 @@ export default function Wall({ supabaseUrl, supabaseAnonKey }: Props) {
                 {owned[p.id] && (
                   <button
                     type="button"
-                    onClick={() => deletePost(p)}
+                    onClick={() => setPendingDelete(p)}
                     disabled={deleting === p.id}
                     className="font-sans text-[11px] font-medium text-[var(--fg-faint)] hover:text-[var(--link)] transition-colors disabled:opacity-40 disabled:cursor-not-allowed"
                   >
@@ -455,6 +465,42 @@ export default function Wall({ supabaseUrl, supabaseAnonKey }: Props) {
             </li>
           ))}
         </ul>
+      )}
+
+      {pendingDelete && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 px-6"
+          onClick={() => setPendingDelete(null)}
+        >
+          <div
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="delete-post-title"
+            className="w-full max-w-sm bg-[var(--bg)] border border-[var(--rule)] p-5"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <h2 id="delete-post-title" className="text-title text-[var(--fg)] mb-2">Delete this post?</h2>
+            <p className="text-[14px] text-[var(--fg-soft)] leading-[1.5] mb-5">
+              This removes it from the wall for everyone. It cannot be undone.
+            </p>
+            <div className="flex items-center justify-end gap-5 font-sans text-[13px] font-medium">
+              <button
+                type="button"
+                onClick={() => setPendingDelete(null)}
+                className="text-[var(--fg-faint)] hover:text-[var(--fg)] transition-colors"
+              >
+                cancel
+              </button>
+              <button
+                type="button"
+                onClick={() => deletePost(pendingDelete)}
+                className="link"
+              >
+                delete
+              </button>
+            </div>
+          </div>
+        </div>
       )}
     </div>
   );
