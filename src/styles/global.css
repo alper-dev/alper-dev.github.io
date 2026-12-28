@@ -102,6 +102,11 @@ a { color: inherit; text-decoration: none; }
   outline-offset: 3px;
 }
 
+/* Pencil cursor for the drawing canvas (light pencil with dark outline, works on both themes). */
+.cursor-pencil {
+  cursor: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='24' height='24' viewBox='0 0 24 24'%3E%3Cpath d='M17.5 2.5a2.1 2.1 0 0 1 3 3L7 19l-4.5 1.5L4 16Z' fill='%23f5f5f5' stroke='%23111111' stroke-width='1.6' stroke-linejoin='round'/%3E%3Cpath d='M14.5 5.5l3 3' stroke='%23111111' stroke-width='1.6'/%3E%3C/svg%3E") 4 20, crosshair;
+}
+
 /* Clickable things show a pointer cursor. */
 button:not(:disabled),
 [role="button"],

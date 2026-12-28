@@ -19,8 +19,9 @@ const MAX_NOTE = 500;
 const MAX_NAME = 40;
 const CANVAS_W = 640;
 const CANVAS_H = 400;
-const PAPER = "#f5f0e8";
-const INK = "#15140f";
+// Drawings are saved as black ink on a transparent background,
+// and flipped to white in dark mode with CSS.
+const INK = "#000000";
 const tokenKey = (id: string) => `wall-owner:${id}`;
 
 function newToken(): string {
@@ -125,8 +126,7 @@ export default function Wall({ supabaseUrl, supabaseAnonKey }: Props) {
     if (!canvas) return;
     const ctx = canvas.getContext("2d");
     if (!ctx) return;
-    ctx.fillStyle = PAPER;
-    ctx.fillRect(0, 0, CANVAS_W, CANVAS_H);
+    ctx.clearRect(0, 0, CANVAS_W, CANVAS_H);
     setHasDrawing(false);
   }
 
@@ -379,7 +379,7 @@ export default function Wall({ supabaseUrl, supabaseAnonKey }: Props) {
               onPointerMove={onPointerMove}
               onPointerUp={onPointerUp}
               onPointerCancel={onPointerUp}
-              className="w-full h-auto border border-[var(--rule)] touch-none cursor-crosshair"
+              className="w-full h-auto border border-[var(--rule)] touch-none cursor-pencil dark:invert"
             />
             <div className="flex items-center justify-between">
               <button
@@ -431,14 +431,14 @@ export default function Wall({ supabaseUrl, supabaseAnonKey }: Props) {
                   src={imageUrl(p.drawing_path!)}
                   alt="A drawing from a visitor"
                   loading="lazy"
-                  className="w-full h-auto border border-[var(--rule)]"
+                  className="w-full h-auto border border-[var(--rule)] dark:invert"
                 />
               )}
               <div className="flex items-center justify-between mt-3">
                 <span className="flex items-baseline gap-2">
-                  {p.author && (
-                    <span className="font-sans text-[12px] font-medium text-[var(--fg-soft)] break-words">{p.author}</span>
-                  )}
+                  <span className="font-sans text-[12px] font-medium text-[var(--fg-soft)] break-words">
+                    {p.author ?? "anonymous"}
+                  </span>
                   <span className="font-mono text-[11px] text-[var(--fg-faint)] tabular">{timeAgo(p.created_at)}</span>
                 </span>
                 {owned[p.id] && (
