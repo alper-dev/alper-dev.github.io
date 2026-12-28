@@ -6,6 +6,7 @@ type WallPost = {
   kind: "note" | "drawing";
   body: string | null;
   drawing_path: string | null;
+  author: string | null;
   created_at: string;
 };
 
@@ -15,6 +16,7 @@ type Props = {
 };
 
 const MAX_NOTE = 500;
+const MAX_NAME = 40;
 const CANVAS_W = 640;
 const CANVAS_H = 400;
 const PAPER = "#f5f0e8";
@@ -49,6 +51,7 @@ export default function Wall({ supabaseUrl, supabaseAnonKey }: Props) {
   const [loadError, setLoadError] = useState<string | null>(null);
 
   const [tab, setTab] = useState<"note" | "drawing">("note");
+  const [name, setName] = useState("");
   const [note, setNote] = useState("");
   const [submitting, setSubmitting] = useState(false);
   const [submitError, setSubmitError] = useState<string | null>(null);
@@ -69,7 +72,7 @@ export default function Wall({ supabaseUrl, supabaseAnonKey }: Props) {
     setLoadError(null);
     const { data, error } = await sb
       .from("wall_posts")
-      .select("id, kind, body, drawing_path, created_at")
+      .select("id, kind, body, drawing_path, author, created_at")
       .order("created_at", { ascending: false })
       .limit(100);
     if (error) {
@@ -221,10 +224,11 @@ export default function Wall({ supabaseUrl, supabaseAnonKey }: Props) {
     setSubmitError(null);
     const token = newToken();
     const delete_hash = await sha256Hex(token);
+    const author = name.trim() || null;
     const { data, error } = await sb
       .from("wall_posts")
-      .insert({ kind: "note", body: text, delete_hash })
-      .select("id, kind, body, drawing_path, created_at")
+      .insert({ kind: "note", body: text, author, delete_hash })
+      .select("id, kind, body, drawing_path, author, created_at")
       .single();
     if (error) {
       setSubmitError("Could not post your note. Try again.");
@@ -252,10 +256,11 @@ export default function Wall({ supabaseUrl, supabaseAnonKey }: Props) {
       if (upload.error) throw upload.error;
       const token = newToken();
       const delete_hash = await sha256Hex(token);
+      const author = name.trim() || null;
       const { data, error } = await sb
         .from("wall_posts")
-        .insert({ kind: "drawing", drawing_path: path, delete_hash })
-        .select("id, kind, body, drawing_path, created_at")
+        .insert({ kind: "drawing", drawing_path: path, author, delete_hash })
+        .select("id, kind, body, drawing_path, author, created_at")
         .single();
       if (error) throw error;
       addPost(data as WallPost);
@@ -291,6 +296,16 @@ export default function Wall({ supabaseUrl, supabaseAnonKey }: Props) {
             draw
           </button>
         </div>
+
+        <input
+          type="text"
+          value={name}
+          onChange={(e) => setName(e.target.value)}
+          maxLength={MAX_NAME}
+          placeholder="name (optional)"
+          aria-label="Your name"
+          className="w-full bg-transparent border border-[var(--rule)] px-3 py-2 mb-3 font-sans text-[13px] text-[var(--fg)] placeholder:text-[var(--fg-faint)] caret-[var(--link)] outline-none focus:border-[var(--fg-soft)]"
+        />
 
         {tab === "note" ? (
           <form onSubmit={submitNote} className="space-y-3">
@@ -379,7 +394,12 @@ export default function Wall({ supabaseUrl, supabaseAnonKey }: Props) {
                 />
               )}
               <div className="flex items-center justify-between mt-3">
-                <span className="font-mono text-[11px] text-[var(--fg-faint)] tabular">{timeAgo(p.created_at)}</span>
+                <span className="flex items-baseline gap-2">
+                  {p.author && (
+                    <span className="font-sans text-[12px] font-medium text-[var(--fg-soft)] break-words">{p.author}</span>
+                  )}
+                  <span className="font-mono text-[11px] text-[var(--fg-faint)] tabular">{timeAgo(p.created_at)}</span>
+                </span>
                 {owned[p.id] && (
                   <button
                     type="button"
