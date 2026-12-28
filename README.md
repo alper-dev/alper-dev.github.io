@@ -1,4 +1,4 @@
-# alperdev.codes
+# alper-dev.github.io
 
 Personal portfolio built with Astro, React, Tailwind v4, and Framer Motion.
 

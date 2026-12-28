@@ -1,17 +1,24 @@
 [
   {
-    "id": "minus-agent",
+    "id": "clipo",
     "year": "2026",
-    "title": "Minus Agent",
-    "summary": "A local, open-source alternative to Manus, an autonomous AI agent that runs entirely on your own machine.",
-    "status": "in development"
+    "title": "Clipo",
+    "summary": "Fast, tiny screenshots and screen recording for Windows 10 and 11. Native Rust, no Electron.",
+    "links": { "live": "https://github.com/alper-dev/clipo" }
+  },
+  {
+    "id": "build-for-good-ux-skill",
+    "year": "2026",
+    "title": "Build For Good UX Skill",
+    "summary": "An agent skill for building UIs that handle loading, success, error, empty, and choice-heavy states.",
+    "links": { "live": "https://github.com/alper-dev/build-for-good-ux-skill" }
   },
   {
     "id": "vesta-forums",
     "year": "2025",
     "title": "The Vesta Forums",
     "summary": "A modern community forum platform, Next.js and PostgreSQL, real-time threads and discussions.",
-    "status": "in development"
+    "status": "paused"
   },
   {
     "id": "ascention-bot",
