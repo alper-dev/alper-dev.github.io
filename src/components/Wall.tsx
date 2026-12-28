@@ -437,7 +437,7 @@ export default function Wall({ supabaseUrl, supabaseAnonKey }: Props) {
               <div className="flex items-center justify-between mt-3">
                 <span className="flex items-baseline gap-2">
                   <span className="font-sans text-[12px] font-medium text-[var(--fg-soft)] break-words">
-                    {p.author ?? "anonymous"}
+                    ~ {p.author ?? "anonymous"}
                   </span>
                   <span className="font-mono text-[11px] text-[var(--fg-faint)] tabular">{timeAgo(p.created_at)}</span>
                 </span>
