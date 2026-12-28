@@ -1,0 +1,310 @@
+import { useEffect, useMemo, useRef, useState, type FormEvent, type PointerEvent } from "react";
+import { createClient } from "@supabase/supabase-js";
+
+type WallPost = {
+  id: string;
+  kind: "note" | "drawing";
+  body: string | null;
+  drawing_path: string | null;
+  created_at: string;
+};
+
+type Props = {
+  supabaseUrl: string;
+  supabaseAnonKey: string;
+};
+
+const MAX_NOTE = 500;
+const CANVAS_W = 640;
+const CANVAS_H = 400;
+const PAPER = "#f5f0e8";
+const INK = "#15140f";
+
+function timeAgo(iso: string): string {
+  const s = Math.max(0, (Date.now() - new Date(iso).getTime()) / 1000);
+  if (s < 60) return "just now";
+  if (s < 3600) return `${Math.floor(s / 60)}m ago`;
+  if (s < 86400) return `${Math.floor(s / 3600)}h ago`;
+  if (s < 86400 * 30) return `${Math.floor(s / 86400)}d ago`;
+  return new Date(iso).toLocaleDateString();
+}
+
+export default function Wall({ supabaseUrl, supabaseAnonKey }: Props) {
+  const sb = useMemo(() => createClient(supabaseUrl, supabaseAnonKey), [supabaseUrl, supabaseAnonKey]);
+
+  const [posts, setPosts] = useState<WallPost[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState<string | null>(null);
+
+  const [tab, setTab] = useState<"note" | "drawing">("note");
+  const [note, setNote] = useState("");
+  const [submitting, setSubmitting] = useState(false);
+  const [submitError, setSubmitError] = useState<string | null>(null);
+
+  const canvasRef = useRef<HTMLCanvasElement | null>(null);
+  const drawingRef = useRef(false);
+  const lastPoint = useRef<{ x: number; y: number } | null>(null);
+  const [hasDrawing, setHasDrawing] = useState(false);
+
+  const imageUrl = (path: string) =>
+    `${supabaseUrl}/storage/v1/object/public/wall-drawings/${path}`;
+
+  async function loadPosts() {
+    setLoading(true);
+    setLoadError(null);
+    const { data, error } = await sb
+      .from("wall_posts")
+      .select("id, kind, body, drawing_path, created_at")
+      .order("created_at", { ascending: false })
+      .limit(100);
+    if (error) {
+      setLoadError("Could not load the wall.");
+    } else {
+      setPosts((data as WallPost[]) ?? []);
+    }
+    setLoading(false);
+  }
+
+  useEffect(() => {
+    loadPosts();
+    const channel = sb
+      .channel("wall_posts_changes")
+      .on(
+        "postgres_changes",
+        { event: "INSERT", schema: "public", table: "wall_posts" },
+        (payload) => {
+          const post = payload.new as WallPost;
+          setPosts((prev) => (prev.some((p) => p.id === post.id) ? prev : [post, ...prev]));
+        }
+      )
+      .subscribe();
+    return () => {
+      sb.removeChannel(channel);
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [sb]);
+
+  function clearCanvas() {
+    const canvas = canvasRef.current;
+    if (!canvas) return;
+    const ctx = canvas.getContext("2d");
+    if (!ctx) return;
+    ctx.fillStyle = PAPER;
+    ctx.fillRect(0, 0, CANVAS_W, CANVAS_H);
+    setHasDrawing(false);
+  }
+
+  useEffect(() => {
+    if (tab === "drawing") clearCanvas();
+  }, [tab]);
+
+  function pointFromEvent(e: PointerEvent<HTMLCanvasElement>) {
+    const canvas = canvasRef.current!;
+    const rect = canvas.getBoundingClientRect();
+    return {
+      x: ((e.clientX - rect.left) / rect.width) * CANVAS_W,
+      y: ((e.clientY - rect.top) / rect.height) * CANVAS_H,
+    };
+  }
+
+  function onPointerDown(e: PointerEvent<HTMLCanvasElement>) {
+    e.currentTarget.setPointerCapture(e.pointerId);
+    drawingRef.current = true;
+    const p = pointFromEvent(e);
+    lastPoint.current = p;
+    const ctx = canvasRef.current?.getContext("2d");
+    if (!ctx) return;
+    ctx.fillStyle = INK;
+    ctx.beginPath();
+    ctx.arc(p.x, p.y, 2, 0, Math.PI * 2);
+    ctx.fill();
+    setHasDrawing(true);
+  }
+
+  function onPointerMove(e: PointerEvent<HTMLCanvasElement>) {
+    if (!drawingRef.current || !lastPoint.current) return;
+    const ctx = canvasRef.current?.getContext("2d");
+    if (!ctx) return;
+    const p = pointFromEvent(e);
+    ctx.strokeStyle = INK;
+    ctx.lineWidth = 3;
+    ctx.lineCap = "round";
+    ctx.lineJoin = "round";
+    ctx.beginPath();
+    ctx.moveTo(lastPoint.current.x, lastPoint.current.y);
+    ctx.lineTo(p.x, p.y);
+    ctx.stroke();
+    lastPoint.current = p;
+  }
+
+  function onPointerUp(e: PointerEvent<HTMLCanvasElement>) {
+    drawingRef.current = false;
+    lastPoint.current = null;
+    try {
+      e.currentTarget.releasePointerCapture(e.pointerId);
+    } catch {}
+  }
+
+  function addPost(post: WallPost) {
+    setPosts((prev) => (prev.some((p) => p.id === post.id) ? prev : [post, ...prev]));
+  }
+
+  async function submitNote(e: FormEvent) {
+    e.preventDefault();
+    const text = note.trim();
+    if (!text || submitting) return;
+    setSubmitting(true);
+    setSubmitError(null);
+    const { data, error } = await sb
+      .from("wall_posts")
+      .insert({ kind: "note", body: text })
+      .select("id, kind, body, drawing_path, created_at")
+      .single();
+    if (error) {
+      setSubmitError("Could not post your note. Try again.");
+    } else {
+      addPost(data as WallPost);
+      setNote("");
+    }
+    setSubmitting(false);
+  }
+
+  async function submitDrawing() {
+    if (!hasDrawing || submitting) return;
+    const canvas = canvasRef.current;
+    if (!canvas) return;
+    setSubmitting(true);
+    setSubmitError(null);
+    try {
+      const blob = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, "image/png"));
+      if (!blob) throw new Error("no blob");
+      const path = `${crypto.randomUUID()}.png`;
+      const upload = await sb.storage
+        .from("wall-drawings")
+        .upload(path, blob, { contentType: "image/png", upsert: false });
+      if (upload.error) throw upload.error;
+      const { data, error } = await sb
+        .from("wall_posts")
+        .insert({ kind: "drawing", drawing_path: path })
+        .select("id, kind, body, drawing_path, created_at")
+        .single();
+      if (error) throw error;
+      addPost(data as WallPost);
+      setTab("note");
+    } catch {
+      setSubmitError("Could not post your drawing. Try again.");
+    }
+    setSubmitting(false);
+  }
+
+  return (
+    <div className="font-sans">
+      {/* Composer */}
+      <div className="border border-[var(--rule)] p-4">
+        <div className="flex items-center gap-4 text-xs mb-3">
+          <button
+            type="button"
+            onClick={() => { setTab("note"); setSubmitError(null); }}
+            className={tab === "note" ? "text-[var(--fg)]" : "text-[var(--fg-faint)] hover:text-[var(--fg-soft)]"}
+          >
+            write a note
+          </button>
+          <button
+            type="button"
+            onClick={() => { setTab("drawing"); setSubmitError(null); }}
+            className={tab === "drawing" ? "text-[var(--fg)]" : "text-[var(--fg-faint)] hover:text-[var(--fg-soft)]"}
+          >
+            draw
+          </button>
+        </div>
+
+        {tab === "note" ? (
+          <form onSubmit={submitNote} className="space-y-3">
+            <textarea
+              value={note}
+              onChange={(e) => setNote(e.target.value)}
+              maxLength={MAX_NOTE}
+              rows={3}
+              placeholder="Leave a note..."
+              className="w-full bg-transparent border border-[var(--rule)] p-3 font-serif text-[16px] text-[var(--fg)] placeholder:text-[var(--fg-faint)] outline-none focus:border-[var(--fg-soft)] resize-y"
+            />
+            <div className="flex items-center justify-between">
+              <span className="text-xs text-[var(--fg-faint)] tabular">{note.length}/{MAX_NOTE}</span>
+              <button
+                type="submit"
+                disabled={submitting || !note.trim()}
+                className="text-xs text-[var(--fg)] link disabled:opacity-40 disabled:cursor-not-allowed"
+              >
+                {submitting ? "posting..." : "post note"}
+              </button>
+            </div>
+          </form>
+        ) : (
+          <div className="space-y-3">
+            <canvas
+              ref={canvasRef}
+              width={CANVAS_W}
+              height={CANVAS_H}
+              onPointerDown={onPointerDown}
+              onPointerMove={onPointerMove}
+              onPointerUp={onPointerUp}
+              onPointerCancel={onPointerUp}
+              className="w-full h-auto border border-[var(--rule)] touch-none cursor-crosshair"
+            />
+            <div className="flex items-center justify-between">
+              <button
+                type="button"
+                onClick={clearCanvas}
+                className="text-xs text-[var(--fg-faint)] hover:text-[var(--fg)]"
+              >
+                clear
+              </button>
+              <button
+                type="button"
+                onClick={submitDrawing}
+                disabled={submitting || !hasDrawing}
+                className="text-xs text-[var(--fg)] link disabled:opacity-40 disabled:cursor-not-allowed"
+              >
+                {submitting ? "posting..." : "post drawing"}
+              </button>
+            </div>
+          </div>
+        )}
+
+        {submitError && (
+          <p className="text-xs text-[var(--link)] mt-3" role="alert">{submitError}</p>
+        )}
+      </div>
+
+      {/* Posts */}
+      {loading ? (
+        <p className="text-sm text-[var(--fg-faint)] mt-6">Loading...</p>
+      ) : loadError ? (
+        <div className="text-sm text-[var(--fg-soft)] mt-6">
+          <span>{loadError}</span>{" "}
+          <button type="button" onClick={loadPosts} className="link">retry</button>
+        </div>
+      ) : posts.length === 0 ? (
+        <p className="text-sm text-[var(--fg-faint)] mt-6">No posts yet. Be the first.</p>
+      ) : (
+        <ul className="grid sm:grid-cols-2 gap-4 mt-6">
+          {posts.map((p) => (
+            <li key={p.id} className="border border-[var(--rule)] p-4">
+              {p.kind === "note" ? (
+                <p className="font-serif text-[16px] text-[var(--fg)] whitespace-pre-wrap break-words">{p.body}</p>
+              ) : (
+                <img
+                  src={imageUrl(p.drawing_path!)}
+                  alt="A drawing from a visitor"
+                  loading="lazy"
+                  className="w-full h-auto border border-[var(--rule)]"
+                />
+              )}
+              <div className="text-[11px] text-[var(--fg-faint)] mt-3 tabular">{timeAgo(p.created_at)}</div>
+            </li>
+          ))}
+        </ul>
+      )}
+    </div>
+  );
+}

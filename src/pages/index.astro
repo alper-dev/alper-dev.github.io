@@ -1,8 +1,11 @@
 ---
 import Base from "@/layouts/Base.astro";
 import Controls from "@/components/Controls";
+import Wall from "@/components/Wall";
 import site from "@/content/site.json";
 import projectsData from "@/content/projects.json";
+import wall from "@/content/wall.json";
+const wallEnabled = Boolean(wall.supabaseUrl && wall.supabaseAnonKey);
 ---
 <Base>
 
@@ -77,6 +80,16 @@ import projectsData from "@/content/projects.json";
         })}
       </ul>
     </section>
+
+    {/* Wall */}
+    {wallEnabled && (
+      <section class="reveal py-12 border-t border-[var(--rule)]">
+        <div class="font-sans text-xs uppercase tracking-wider text-[var(--fg-faint)] mb-6">
+          {site.labels.wall}
+        </div>
+        <Wall client:only="react" supabaseUrl={wall.supabaseUrl} supabaseAnonKey={wall.supabaseAnonKey} />
+      </section>
+    )}
 
     {/* About */}
     <section class="reveal py-12 border-t border-[var(--rule)]">
