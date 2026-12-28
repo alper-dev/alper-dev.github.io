@@ -52,6 +52,7 @@ export default function Wall({ supabaseUrl, supabaseAnonKey }: Props) {
 
   const [tab, setTab] = useState<"note" | "drawing">("note");
   const [name, setName] = useState("");
+  const [hp, setHp] = useState("");
   const [note, setNote] = useState("");
   const [submitting, setSubmitting] = useState(false);
   const [submitError, setSubmitError] = useState<string | null>(null);
@@ -216,26 +217,47 @@ export default function Wall({ supabaseUrl, supabaseAnonKey }: Props) {
     setDeleting(null);
   }
 
+  function postErrorMessage(data: any, fallback: string): string {
+    switch (data?.error) {
+      case "rate_limited":
+        return `Posting too fast. Try again in ${data.retry_after_minutes} min.`;
+      case "busy":
+        return "The wall is busy right now. Try again in a bit.";
+      case "invalid_note":
+        return "Note is empty or too long.";
+      case "invalid_name":
+        return "Name is too long.";
+      case "image_too_large":
+        return "Drawing is too large. Try a simpler one.";
+      case "invalid_image":
+        return "Drawing could not be read. Try again.";
+      default:
+        return fallback;
+    }
+  }
+
   async function submitNote(e: FormEvent) {
     e.preventDefault();
     const text = note.trim();
     if (!text || submitting) return;
     setSubmitting(true);
     setSubmitError(null);
-    const token = newToken();
-    const delete_hash = await sha256Hex(token);
-    const author = name.trim() || null;
-    const { data, error } = await sb
-      .from("wall_posts")
-      .insert({ kind: "note", body: text, author, delete_hash })
-      .select("id, kind, body, drawing_path, author, created_at")
-      .single();
-    if (error) {
+    try {
+      const token = newToken();
+      const tokenHash = await sha256Hex(token);
+      const { data, error } = await sb.functions.invoke("create-wall-post", {
+        body: { kind: "note", body: text, author: name.trim() || null, tokenHash, honeypot: hp },
+      });
+      if (error || !data?.ok || !data.post) {
+        setSubmitError(postErrorMessage(data, "Could not post your note. Try again."));
+      } else {
+        const post = data.post as WallPost;
+        addPost(post);
+        rememberOwner(post.id, token);
+        setNote("");
+      }
+    } catch {
       setSubmitError("Could not post your note. Try again.");
-    } else {
-      addPost(data as WallPost);
-      rememberOwner((data as WallPost).id, token);
-      setNote("");
     }
     setSubmitting(false);
   }
@@ -249,23 +271,31 @@ export default function Wall({ supabaseUrl, supabaseAnonKey }: Props) {
     try {
       const blob = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, "image/png"));
       if (!blob) throw new Error("no blob");
-      const path = `${crypto.randomUUID()}.png`;
-      const upload = await sb.storage
-        .from("wall-drawings")
-        .upload(path, blob, { contentType: "image/png", upsert: false });
-      if (upload.error) throw upload.error;
+      const imageBase64 = await new Promise<string>((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onload = () => resolve(String(reader.result).split(",")[1] ?? "");
+        reader.onerror = () => reject(new Error("read failed"));
+        reader.readAsDataURL(blob);
+      });
       const token = newToken();
-      const delete_hash = await sha256Hex(token);
-      const author = name.trim() || null;
-      const { data, error } = await sb
-        .from("wall_posts")
-        .insert({ kind: "drawing", drawing_path: path, author, delete_hash })
-        .select("id, kind, body, drawing_path, author, created_at")
-        .single();
-      if (error) throw error;
-      addPost(data as WallPost);
-      rememberOwner((data as WallPost).id, token);
-      setTab("note");
+      const tokenHash = await sha256Hex(token);
+      const { data, error } = await sb.functions.invoke("create-wall-post", {
+        body: {
+          kind: "drawing",
+          imageBase64,
+          author: name.trim() || null,
+          tokenHash,
+          honeypot: hp,
+        },
+      });
+      if (error || !data?.ok || !data.post) {
+        setSubmitError(postErrorMessage(data, "Could not post your drawing. Try again."));
+      } else {
+        const post = data.post as WallPost;
+        addPost(post);
+        rememberOwner(post.id, token);
+        setTab("note");
+      }
     } catch {
       setSubmitError("Could not post your drawing. Try again.");
     }
@@ -296,6 +326,17 @@ export default function Wall({ supabaseUrl, supabaseAnonKey }: Props) {
             draw
           </button>
         </div>
+
+        <input
+          type="text"
+          value={hp}
+          onChange={(e) => setHp(e.target.value)}
+          name="website"
+          tabIndex={-1}
+          autoComplete="off"
+          aria-hidden="true"
+          className="hidden"
+        />
 
         <input
           type="text"
