@@ -3,7 +3,7 @@ import react from '@astrojs/react';
 import tailwindcss from '@tailwindcss/vite';
 
 export default defineConfig({
-  site: 'https://alperdev.codes',
+  site: 'https://alper-dev.github.io',
   integrations: [react()],
   vite: {
     plugins: [tailwindcss()],
