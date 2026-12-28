@@ -125,8 +125,9 @@ const wallEnabled = Boolean(wall.supabaseUrl && wall.supabaseAnonKey);
       </ul>
     </section>
 
-    <footer class="pt-8 mt-8 border-t border-[var(--rule)] font-sans text-[12px] tracking-[0.01em] text-[var(--fg-faint)]">
+    <footer class="pt-8 mt-8 border-t border-[var(--rule)] font-sans text-[12px] tracking-[0.01em] text-[var(--fg-faint)] flex items-center justify-between gap-4">
       <span>{site.labels.footerNote}</span>
+      <a class="link" href="/privacy">Privacy</a>
     </footer>
   </main>
 </Base>
