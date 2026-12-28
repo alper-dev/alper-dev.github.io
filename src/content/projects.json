@@ -4,6 +4,7 @@
     "year": "2026",
     "title": "Clipo",
     "summary": "Fast, tiny screenshots and screen recording for Windows 10 and 11. Native Rust, no Electron.",
+    "repo": "alper-dev/clipo",
     "links": { "live": "https://github.com/alper-dev/clipo" }
   },
   {
@@ -11,6 +12,7 @@
     "year": "2026",
     "title": "Build For Good UX Skill",
     "summary": "An agent skill for building UIs that handle loading, success, error, empty, and choice-heavy states.",
+    "repo": "alper-dev/build-for-good-ux-skill",
     "links": { "live": "https://github.com/alper-dev/build-for-good-ux-skill" }
   },
   {
