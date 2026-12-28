@@ -19,6 +19,18 @@ const CANVAS_W = 640;
 const CANVAS_H = 400;
 const PAPER = "#f5f0e8";
 const INK = "#15140f";
+const tokenKey = (id: string) => `wall-owner:${id}`;
+
+function newToken(): string {
+  const bytes = new Uint8Array(24);
+  crypto.getRandomValues(bytes);
+  return [...bytes].map((b) => b.toString(16).padStart(2, "0")).join("");
+}
+
+async function sha256Hex(text: string): Promise<string> {
+  const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(text));
+  return [...new Uint8Array(digest)].map((b) => b.toString(16).padStart(2, "0")).join("");
+}
 
 function timeAgo(iso: string): string {
   const s = Math.max(0, (Date.now() - new Date(iso).getTime()) / 1000);
@@ -40,6 +52,9 @@ export default function Wall({ supabaseUrl, supabaseAnonKey }: Props) {
   const [note, setNote] = useState("");
   const [submitting, setSubmitting] = useState(false);
   const [submitError, setSubmitError] = useState<string | null>(null);
+  const [owned, setOwned] = useState<Record<string, string>>({});
+  const [deleting, setDeleting] = useState<string | null>(null);
+  const [deleteError, setDeleteError] = useState<string | null>(null);
 
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const drawingRef = useRef(false);
@@ -60,7 +75,16 @@ export default function Wall({ supabaseUrl, supabaseAnonKey }: Props) {
     if (error) {
       setLoadError("Could not load the wall.");
     } else {
-      setPosts((data as WallPost[]) ?? []);
+      const list = (data as WallPost[]) ?? [];
+      const map: Record<string, string> = {};
+      for (const p of list) {
+        try {
+          const t = localStorage.getItem(tokenKey(p.id));
+          if (t) map[p.id] = t;
+        } catch {}
+      }
+      setOwned(map);
+      setPosts(list);
     }
     setLoading(false);
   }
@@ -75,6 +99,14 @@ export default function Wall({ supabaseUrl, supabaseAnonKey }: Props) {
         (payload) => {
           const post = payload.new as WallPost;
           setPosts((prev) => (prev.some((p) => p.id === post.id) ? prev : [post, ...prev]));
+        }
+      )
+      .on(
+        "postgres_changes",
+        { event: "DELETE", schema: "public", table: "wall_posts" },
+        (payload) => {
+          const id = (payload.old as { id?: string }).id;
+          if (id) setPosts((prev) => prev.filter((p) => p.id !== id));
         }
       )
       .subscribe();
@@ -149,21 +181,56 @@ export default function Wall({ supabaseUrl, supabaseAnonKey }: Props) {
     setPosts((prev) => (prev.some((p) => p.id === post.id) ? prev : [post, ...prev]));
   }
 
+  function rememberOwner(id: string, token: string) {
+    try {
+      localStorage.setItem(tokenKey(id), token);
+    } catch {}
+    setOwned((prev) => ({ ...prev, [id]: token }));
+  }
+
+  async function deletePost(post: WallPost) {
+    const token = owned[post.id];
+    if (!token || deleting) return;
+    if (!window.confirm("Delete this post?")) return;
+    setDeleting(post.id);
+    setDeleteError(null);
+    const { data, error } = await sb.functions.invoke("delete-wall-post", {
+      body: { id: post.id, token },
+    });
+    if (error || data?.ok !== true) {
+      setDeleteError("Could not delete your post. Try again.");
+    } else {
+      setPosts((prev) => prev.filter((p) => p.id !== post.id));
+      setOwned((prev) => {
+        const next = { ...prev };
+        delete next[post.id];
+        return next;
+      });
+      try {
+        localStorage.removeItem(tokenKey(post.id));
+      } catch {}
+    }
+    setDeleting(null);
+  }
+
   async function submitNote(e: FormEvent) {
     e.preventDefault();
     const text = note.trim();
     if (!text || submitting) return;
     setSubmitting(true);
     setSubmitError(null);
+    const token = newToken();
+    const delete_hash = await sha256Hex(token);
     const { data, error } = await sb
       .from("wall_posts")
-      .insert({ kind: "note", body: text })
+      .insert({ kind: "note", body: text, delete_hash })
       .select("id, kind, body, drawing_path, created_at")
       .single();
     if (error) {
       setSubmitError("Could not post your note. Try again.");
     } else {
       addPost(data as WallPost);
+      rememberOwner((data as WallPost).id, token);
       setNote("");
     }
     setSubmitting(false);
@@ -183,13 +250,16 @@ export default function Wall({ supabaseUrl, supabaseAnonKey }: Props) {
         .from("wall-drawings")
         .upload(path, blob, { contentType: "image/png", upsert: false });
       if (upload.error) throw upload.error;
+      const token = newToken();
+      const delete_hash = await sha256Hex(token);
       const { data, error } = await sb
         .from("wall_posts")
-        .insert({ kind: "drawing", drawing_path: path })
+        .insert({ kind: "drawing", drawing_path: path, delete_hash })
         .select("id, kind, body, drawing_path, created_at")
         .single();
       if (error) throw error;
       addPost(data as WallPost);
+      rememberOwner((data as WallPost).id, token);
       setTab("note");
     } catch {
       setSubmitError("Could not post your drawing. Try again.");
@@ -280,6 +350,10 @@ export default function Wall({ supabaseUrl, supabaseAnonKey }: Props) {
         )}
       </div>
 
+      {deleteError && (
+        <p className="text-[12px] font-medium text-[var(--link)] mt-6" role="alert">{deleteError}</p>
+      )}
+
       {/* Posts */}
       {loading ? (
         <p className="font-mono text-[11px] uppercase tracking-[0.12em] text-[var(--fg-faint)] mt-6">Loading…</p>
@@ -304,7 +378,19 @@ export default function Wall({ supabaseUrl, supabaseAnonKey }: Props) {
                   className="w-full h-auto border border-[var(--rule)]"
                 />
               )}
-              <div className="font-mono text-[11px] text-[var(--fg-faint)] mt-3 tabular">{timeAgo(p.created_at)}</div>
+              <div className="flex items-center justify-between mt-3">
+                <span className="font-mono text-[11px] text-[var(--fg-faint)] tabular">{timeAgo(p.created_at)}</span>
+                {owned[p.id] && (
+                  <button
+                    type="button"
+                    onClick={() => deletePost(p)}
+                    disabled={deleting === p.id}
+                    className="font-sans text-[11px] font-medium text-[var(--fg-faint)] hover:text-[var(--link)] transition-colors disabled:opacity-40 disabled:cursor-not-allowed"
+                  >
+                    {deleting === p.id ? "deleting…" : "delete"}
+                  </button>
+                )}
+              </div>
             </li>
           ))}
         </ul>
