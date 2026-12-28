@@ -4,6 +4,26 @@
   --font-serif: "Newsreader", "Iowan Old Style", "Palatino", Georgia, serif;
   --font-sans: "Inter", system-ui, -apple-system, sans-serif;
   --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, monospace;
+
+  /* Editorial type scale. Sizes are in px so they do not depend on the root size. */
+  --text-display: clamp(40px, 9vw, 96px);
+  --text-display--line-height: 0.98;
+  --text-display--letter-spacing: -0.025em;
+  --text-display--font-weight: 600;
+
+  --text-title: 22px;
+  --text-title--line-height: 1.2;
+  --text-title--letter-spacing: -0.015em;
+  --text-title--font-weight: 600;
+
+  --text-lede: 21px;
+  --text-lede--line-height: 1.5;
+  --text-lede--letter-spacing: -0.005em;
+
+  --text-label: 11px;
+  --text-label--line-height: 1;
+  --text-label--letter-spacing: 0.18em;
+  --text-label--font-weight: 600;
 }
 
 @custom-variant dark (&:where(.dark, .dark *));
@@ -12,18 +32,18 @@
   color-scheme: light dark;
   --bg: #f5f0e8;
   --fg: #15140f;
-  --fg-soft: #4a4742;
-  --fg-faint: #95918a;
-  --rule: #e3dfd6;
+  --fg-soft: #3d3933;
+  --fg-faint: #6b675f;
+  --rule: #ded8cc;
   --link: #b14619;
 }
 
 .dark {
   --bg: #0c0c0a;
   --fg: #ededeb;
-  --fg-soft: #a8a4a0;
-  --fg-faint: #5a5650;
-  --rule: #25231f;
+  --fg-soft: #b3afa9;
+  --fg-faint: #8b8780;
+  --rule: #28251f;
   --link: #ff7a47;
 }
 
@@ -33,9 +53,15 @@ html, body {
   font-family: var(--font-serif);
   font-size: 18px;
   line-height: 1.6;
+  font-optical-sizing: auto;
+  font-kerning: normal;
   -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
   text-rendering: optimizeLegibility;
 }
+
+h1, h2, h3 { text-wrap: balance; }
+p { text-wrap: pretty; }
 
 * { border-color: var(--rule); }
 
@@ -44,7 +70,33 @@ html, body {
 .font-sans { font-family: var(--font-sans); }
 .font-mono { font-family: var(--font-mono); font-feature-settings: "ss01", "ss02"; }
 
+/* Section label: small caps-ish sans with an accent rule. */
+.eyebrow {
+  display: flex;
+  align-items: center;
+  gap: 0.65rem;
+  font-family: var(--font-sans);
+  font-size: var(--text-label);
+  font-weight: 600;
+  line-height: 1;
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+  color: var(--fg-soft);
+}
+.eyebrow::before {
+  content: "";
+  flex: none;
+  width: 1.5rem;
+  height: 2px;
+  background: var(--link);
+}
+
 a { color: inherit; text-decoration: none; }
+
+:focus-visible {
+  outline: 2px solid var(--link);
+  outline-offset: 3px;
+}
 
 /* Clickable things show a pointer cursor. */
 button:not(:disabled),

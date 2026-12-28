@@ -21,7 +21,7 @@ export default function Controls() {
   return (
     <button
       onClick={toggleTheme}
-      className="font-sans text-sm text-[var(--fg-faint)] hover:text-[var(--fg)] transition-colors"
+      className="font-sans text-[13px] font-medium tracking-[0.02em] text-[var(--fg-soft)] hover:text-[var(--fg)] transition-colors"
     >
       {theme === "dark" ? "light" : "dark"}
     </button>

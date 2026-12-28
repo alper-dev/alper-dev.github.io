@@ -201,18 +201,22 @@ export default function Wall({ supabaseUrl, supabaseAnonKey }: Props) {
     <div className="font-sans">
       {/* Composer */}
       <div className="border border-[var(--rule)] p-4">
-        <div className="flex items-center gap-4 text-xs mb-3">
+        <div className="flex items-center gap-5 text-[13px] font-medium mb-4">
           <button
             type="button"
             onClick={() => { setTab("note"); setSubmitError(null); }}
-            className={tab === "note" ? "text-[var(--fg)]" : "text-[var(--fg-faint)] hover:text-[var(--fg-soft)]"}
+            className={tab === "note"
+              ? "text-[var(--fg)] underline decoration-[var(--link)] decoration-2 underline-offset-[6px]"
+              : "text-[var(--fg-faint)] hover:text-[var(--fg-soft)] transition-colors"}
           >
             write a note
           </button>
           <button
             type="button"
             onClick={() => { setTab("drawing"); setSubmitError(null); }}
-            className={tab === "drawing" ? "text-[var(--fg)]" : "text-[var(--fg-faint)] hover:text-[var(--fg-soft)]"}
+            className={tab === "drawing"
+              ? "text-[var(--fg)] underline decoration-[var(--link)] decoration-2 underline-offset-[6px]"
+              : "text-[var(--fg-faint)] hover:text-[var(--fg-soft)] transition-colors"}
           >
             draw
           </button>
@@ -225,17 +229,17 @@ export default function Wall({ supabaseUrl, supabaseAnonKey }: Props) {
               onChange={(e) => setNote(e.target.value)}
               maxLength={MAX_NOTE}
               rows={3}
-              placeholder="Leave a note..."
-              className="w-full bg-transparent border border-[var(--rule)] p-3 font-serif text-[16px] text-[var(--fg)] placeholder:text-[var(--fg-faint)] outline-none focus:border-[var(--fg-soft)] resize-y"
+              placeholder="Leave a note…"
+              className="w-full bg-transparent border border-[var(--rule)] p-3 font-serif text-[17px] leading-[1.55] text-[var(--fg)] placeholder:text-[var(--fg-faint)] caret-[var(--link)] outline-none focus:border-[var(--fg-soft)] resize-y"
             />
             <div className="flex items-center justify-between">
-              <span className="text-xs text-[var(--fg-faint)] tabular">{note.length}/{MAX_NOTE}</span>
+              <span className="font-mono text-[11px] text-[var(--fg-faint)] tabular">{note.length}/{MAX_NOTE}</span>
               <button
                 type="submit"
                 disabled={submitting || !note.trim()}
-                className="text-xs text-[var(--fg)] link disabled:opacity-40 disabled:cursor-not-allowed"
+                className="text-[12px] font-medium link disabled:opacity-40 disabled:cursor-not-allowed"
               >
-                {submitting ? "posting..." : "post note"}
+                {submitting ? "posting…" : "post note"}
               </button>
             </div>
           </form>
@@ -255,7 +259,7 @@ export default function Wall({ supabaseUrl, supabaseAnonKey }: Props) {
               <button
                 type="button"
                 onClick={clearCanvas}
-                className="text-xs text-[var(--fg-faint)] hover:text-[var(--fg)]"
+                className="text-[12px] font-medium text-[var(--fg-faint)] hover:text-[var(--fg)] transition-colors"
               >
                 clear
               </button>
@@ -263,35 +267,35 @@ export default function Wall({ supabaseUrl, supabaseAnonKey }: Props) {
                 type="button"
                 onClick={submitDrawing}
                 disabled={submitting || !hasDrawing}
-                className="text-xs text-[var(--fg)] link disabled:opacity-40 disabled:cursor-not-allowed"
+                className="text-[12px] font-medium link disabled:opacity-40 disabled:cursor-not-allowed"
               >
-                {submitting ? "posting..." : "post drawing"}
+                {submitting ? "posting…" : "post drawing"}
               </button>
             </div>
           </div>
         )}
 
         {submitError && (
-          <p className="text-xs text-[var(--link)] mt-3" role="alert">{submitError}</p>
+          <p className="text-[12px] font-medium text-[var(--link)] mt-3" role="alert">{submitError}</p>
         )}
       </div>
 
       {/* Posts */}
       {loading ? (
-        <p className="text-sm text-[var(--fg-faint)] mt-6">Loading...</p>
+        <p className="font-mono text-[11px] uppercase tracking-[0.12em] text-[var(--fg-faint)] mt-6">Loading…</p>
       ) : loadError ? (
-        <div className="text-sm text-[var(--fg-soft)] mt-6">
+        <div className="text-[14px] text-[var(--fg-soft)] mt-6">
           <span>{loadError}</span>{" "}
-          <button type="button" onClick={loadPosts} className="link">retry</button>
+          <button type="button" onClick={loadPosts} className="text-[14px] font-medium link">retry</button>
         </div>
       ) : posts.length === 0 ? (
-        <p className="text-sm text-[var(--fg-faint)] mt-6">No posts yet. Be the first.</p>
+        <p className="font-serif text-[17px] italic text-[var(--fg-soft)] mt-6">No posts yet. Be the first.</p>
       ) : (
         <ul className="grid sm:grid-cols-2 gap-4 mt-6">
           {posts.map((p) => (
             <li key={p.id} className="border border-[var(--rule)] p-4">
               {p.kind === "note" ? (
-                <p className="font-serif text-[16px] text-[var(--fg)] whitespace-pre-wrap break-words">{p.body}</p>
+                <p className="font-serif text-[17px] leading-[1.55] text-[var(--fg)] whitespace-pre-wrap break-words">{p.body}</p>
               ) : (
                 <img
                   src={imageUrl(p.drawing_path!)}
@@ -300,7 +304,7 @@ export default function Wall({ supabaseUrl, supabaseAnonKey }: Props) {
                   className="w-full h-auto border border-[var(--rule)]"
                 />
               )}
-              <div className="text-[11px] text-[var(--fg-faint)] mt-3 tabular">{timeAgo(p.created_at)}</div>
+              <div className="font-mono text-[11px] text-[var(--fg-faint)] mt-3 tabular">{timeAgo(p.created_at)}</div>
             </li>
           ))}
         </ul>
