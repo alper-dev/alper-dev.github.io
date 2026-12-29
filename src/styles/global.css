@@ -39,7 +39,7 @@
   --fg-soft: #3d3933;
   --fg-faint: #6b675f;
   --rule: #ded8cc;
-  --link: #b14619;
+  --link: #5c6870;
 
   /* Shared motion curves. */
   --ease-out-expo: cubic-bezier(0.16, 1, 0.3, 1);
@@ -52,7 +52,7 @@
   --fg-soft: #b3afa9;
   --fg-faint: #8b8780;
   --rule: #28251f;
-  --link: #ff7a47;
+  --link: #9aa6ad;
 }
 
 html, body {
