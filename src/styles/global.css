@@ -498,3 +498,56 @@ html.js .reveal.in .eyebrow::before {
   .dark .theme-toggle .t-moon,
   .dark .theme-toggle .t-dark { transform: none; }
 }
+
+/* Wall look: pinboard with sticky notes and taped drawings. */
+.wall-surface {
+  position: relative;
+  padding: 18px;
+  border: 1px solid var(--rule);
+  background-color: color-mix(in srgb, var(--fg) 2%, var(--bg));
+  background-image: radial-gradient(
+    color-mix(in srgb, var(--fg) 12%, transparent) 1px,
+    transparent 1.2px
+  );
+  background-size: 16px 16px;
+}
+
+.wall-card {
+  background: var(--note-bg, var(--bg));
+  border-color: color-mix(in srgb, var(--fg) 14%, var(--rule));
+  box-shadow: 0 10px 22px -14px rgba(0, 0, 0, 0.35);
+  transition: box-shadow 0.25s ease;
+}
+.wall-card:hover {
+  box-shadow: 0 18px 34px -16px rgba(0, 0, 0, 0.45);
+}
+
+.wall-paper-0 { --note-bg: #f8f1d8; }
+.wall-paper-1 { --note-bg: #fbf6ea; }
+.wall-paper-2 { --note-bg: #e6ecd9; }
+.wall-paper-3 { --note-bg: #f4e4da; }
+.wall-drawing-card { --note-bg: #fbf8f0; }
+
+.dark .wall-paper-0 { --note-bg: #2b2718; }
+.dark .wall-paper-1 { --note-bg: #23211c; }
+.dark .wall-paper-2 { --note-bg: #1c241d; }
+.dark .wall-paper-3 { --note-bg: #2b1f1c; }
+.dark .wall-drawing-card { --note-bg: #181714; }
+
+.tape {
+  position: absolute;
+  top: -9px;
+  left: 50%;
+  width: 54px;
+  height: 17px;
+  transform: translateX(-50%) rotate(-2deg);
+  background: color-mix(in srgb, var(--fg) 12%, transparent);
+  border-left: 1px dashed color-mix(in srgb, var(--fg) 20%, transparent);
+  border-right: 1px dashed color-mix(in srgb, var(--fg) 20%, transparent);
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.12);
+  pointer-events: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .wall-card { transition: none; }
+}

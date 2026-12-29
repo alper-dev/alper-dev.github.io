@@ -2,18 +2,18 @@
   "name": "Alper",
   "handle": "alperdev",
   "domain": "alper-dev.github.io",
-  "tagline": "End-to-end developer.",
-  "intro": "I build software end-to-end. I'm 18 and based in Türkiye. Most of what I make starts as something I personally wanted to exist.",
-  "now": "Studying for university. Building Clipo on the side.",
+  "tagline": "Developer.",
+  "intro": "I build software from the first idea to the finished thing. I'm 18 and live in Türkiye. Most of my projects start because I wanted them to exist.",
+  "now": "I'm studying for the university exam. In my free time I'm building Clipo.",
   "about": [
-    "I write across the stack: backend services, web interfaces, the small scripts in between. I've been building things with code since 2020. I care about software that feels considered: fast, quiet, and finished.",
-    "Outside of code: I go to the gym, read world classics, and I study."
+    "I work on the whole stack: backend servers, web pages, and the small scripts in between. I've been writing code since 2020, and vibe coding since mid 2025. I like software that is fast, simple, and actually finished.",
+    "When I'm not coding, I hang out with friends, browse the internet, study for the university exam, read world classics, and work out."
   ],
   "labels": {
-    "selectedWork": "Work",
+    "selectedWork": "Projects",
     "wall": "Wall",
     "about": "About",
-    "contact": "Elsewhere",
+    "contact": "Links",
     "now": "Now",
     "themeToggle": "Toggle theme",
     "footerNote": "© 2026 Alper. All rights reserved."
