@@ -9,10 +9,7 @@ const corsHeaders = {
 const MAX_NOTE = 500;
 const MAX_NAME = 40;
 const MAX_IMAGE_BYTES = 512 * 1024;
-
-// Temporary switch: while true, new posts are rejected and the site shows a
-// notice in place of the composer. Set to false and redeploy to reopen.
-const POSTING_PAUSED = true;
+const DEFAULT_PAUSED_MESSAGE = "Posting is paused for now. Check back later.";
 
 // Stricter: 2 posts per 10 minutes, 10 per day per IP, 100 per hour across the whole wall.
 const SHORT_LIMIT = { count: 2, windowMs: 10 * 60 * 1000 };
@@ -39,7 +36,28 @@ function isPng(bytes: Uint8Array) {
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: corsHeaders });
   if (req.method !== "POST") return json({ ok: false, error: "bad_request" }, 405);
-  if (POSTING_PAUSED) return json({ ok: false, error: "paused" }, 200);
+
+  const admin = createClient(
+    Deno.env.get("SUPABASE_URL")!,
+    Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!,
+  );
+
+  const { data: wallSettings, error: settingsError } = await admin
+    .from("wall_settings")
+    .select("posting_paused, paused_message")
+    .eq("id", true)
+    .maybeSingle();
+  if (settingsError) return json({ ok: false, error: "server_error" }, 500);
+  if (wallSettings?.posting_paused) {
+    return json(
+      {
+        ok: false,
+        error: "paused",
+        message: wallSettings.paused_message?.trim() || DEFAULT_PAUSED_MESSAGE,
+      },
+      200,
+    );
+  }
 
   let input: Record<string, unknown>;
   try {
@@ -97,11 +115,6 @@ Deno.serve(async (req) => {
     req.headers.get("x-real-ip")?.trim() ||
     "unknown";
   const ipHash = await sha256Hex(`alper-wall-ip-v1:${ip}`);
-
-  const admin = createClient(
-    Deno.env.get("SUPABASE_URL")!,
-    Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!,
-  );
 
   const { data: ban, error: banError } = await admin
     .from("wall_bans")

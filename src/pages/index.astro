@@ -92,7 +92,7 @@ const wallEnabled = Boolean(wall.supabaseUrl && wall.supabaseAnonKey);
           {site.labels.wall}
         </div>
         <div class="reveal-item" style="--i: 1">
-          <Wall client:only="react" supabaseUrl={wall.supabaseUrl} supabaseAnonKey={wall.supabaseAnonKey} postingPaused={Boolean(wall.postingPaused)} />
+          <Wall client:only="react" supabaseUrl={wall.supabaseUrl} supabaseAnonKey={wall.supabaseAnonKey} />
         </div>
       </section>
     )}

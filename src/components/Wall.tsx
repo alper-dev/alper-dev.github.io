@@ -14,11 +14,17 @@ type WallPost = {
 type Props = {
   supabaseUrl: string;
   supabaseAnonKey: string;
-  postingPaused?: boolean;
+};
+
+type WallSettingsRow = {
+  posting_paused: boolean;
+  paused_message: string | null;
 };
 
 const MAX_NOTE = 500;
 const MAX_NAME = 40;
+const DEFAULT_PAUSED_MESSAGE =
+  "New notes and drawings are off for now. Existing posts are still here to read. Check back later.";
 const CANVAS_W = 640;
 const CANVAS_H = 400;
 // Drawings are saved as black ink on a transparent background,
@@ -50,7 +56,7 @@ function timeAgo(iso: string): string {
   return new Date(iso).toLocaleDateString();
 }
 
-export default function Wall({ supabaseUrl, supabaseAnonKey, postingPaused = false }: Props) {
+export default function Wall({ supabaseUrl, supabaseAnonKey }: Props) {
   const sb = useMemo(() => createClient(supabaseUrl, supabaseAnonKey), [supabaseUrl, supabaseAnonKey]);
   const reduce = useReducedMotion();
 
@@ -58,6 +64,10 @@ export default function Wall({ supabaseUrl, supabaseAnonKey, postingPaused = fal
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [ownerKey, setOwnerKey] = useState<string | null>(null);
+  const [postingPaused, setPostingPaused] = useState<boolean | null>(null);
+  const [pausedMessage, setPausedMessage] = useState(DEFAULT_PAUSED_MESSAGE);
+  const [ownerBusy, setOwnerBusy] = useState(false);
+  const [ownerError, setOwnerError] = useState<string | null>(null);
 
   const [tab, setTab] = useState<"note" | "drawing">("note");
   const [name, setName] = useState("");
@@ -78,6 +88,22 @@ export default function Wall({ supabaseUrl, supabaseAnonKey, postingPaused = fal
 
   const imageUrl = (path: string) =>
     `${supabaseUrl}/storage/v1/object/public/wall-drawings/${path}`;
+
+  function applyWallSettings(row: Partial<WallSettingsRow> | null | undefined) {
+    if (!row) return;
+    setPostingPaused(Boolean(row.posting_paused));
+    setPausedMessage(row.paused_message?.trim() || DEFAULT_PAUSED_MESSAGE);
+  }
+
+  async function loadWallSettings() {
+    const { data, error } = await sb
+      .from("wall_settings")
+      .select("posting_paused, paused_message")
+      .eq("id", true)
+      .maybeSingle();
+    if (error) setPostingPaused(false);
+    else applyWallSettings(data as WallSettingsRow | null);
+  }
 
   async function loadPosts() {
     setLoading(true);
@@ -119,6 +145,7 @@ export default function Wall({ supabaseUrl, supabaseAnonKey, postingPaused = fal
       } catch {}
     }
     if (key) setOwnerKey(key);
+    loadWallSettings();
     loadPosts();
     const channel = sb
       .channel("wall_posts_changes")
@@ -136,6 +163,13 @@ export default function Wall({ supabaseUrl, supabaseAnonKey, postingPaused = fal
         (payload) => {
           const id = (payload.old as { id?: string }).id;
           if (id) setPosts((prev) => prev.filter((p) => p.id !== id));
+        }
+      )
+      .on(
+        "postgres_changes",
+        { event: "*", schema: "public", table: "wall_settings" },
+        (payload) => {
+          applyWallSettings(payload.new as Partial<WallSettingsRow>);
         }
       )
       .subscribe();
@@ -266,6 +300,28 @@ export default function Wall({ supabaseUrl, supabaseAnonKey, postingPaused = fal
     setDeleting(null);
   }
 
+  async function saveWallSettings(nextPaused: boolean) {
+    if (!ownerKey || ownerBusy) return;
+    setOwnerBusy(true);
+    setOwnerError(null);
+    const { data, error } = await sb.functions.invoke("set-wall-settings", {
+      body: {
+        ownerKey,
+        postingPaused: nextPaused,
+        message: pausedMessage.trim(),
+      },
+    });
+    if (error || data?.ok !== true) {
+      setOwnerError(data?.error === "message_too_long" ? "Message is too long." : "Could not update posting.");
+    } else {
+      applyWallSettings({
+        posting_paused: data.settings.postingPaused,
+        paused_message: data.settings.pausedMessage,
+      });
+    }
+    setOwnerBusy(false);
+  }
+
   function postErrorMessage(data: any, fallback: string): string {
     switch (data?.error) {
       case "rate_limited":
@@ -358,12 +414,70 @@ export default function Wall({ supabaseUrl, supabaseAnonKey, postingPaused = fal
   return (
     <MotionConfig reducedMotion="user">
       <div className="font-sans">
+        {ownerKey && postingPaused !== null && (
+          <div className="border border-[var(--rule)] p-3 mb-4">
+            <div className="flex flex-col gap-3 sm:flex-row sm:items-end">
+              <div className="min-w-0 flex-1">
+                <label
+                  htmlFor="wall-pause-message"
+                  className="block mb-1.5 font-mono text-[10px] uppercase tracking-[0.14em] text-[var(--fg-faint)]"
+                >
+                  Message when posting is closed
+                </label>
+                <input
+                  id="wall-pause-message"
+                  type="text"
+                  value={pausedMessage}
+                  onChange={(e) => setPausedMessage(e.target.value)}
+                  maxLength={300}
+                  placeholder={DEFAULT_PAUSED_MESSAGE}
+                  className="w-full bg-transparent border border-[var(--rule)] px-3 py-2 font-sans text-[13px] text-[var(--fg)] placeholder:text-[var(--fg-faint)] caret-[var(--link)] outline-none transition-colors duration-200 focus:border-[var(--fg-soft)]"
+                />
+              </div>
+              <div className="flex items-center gap-4 font-sans text-[12px] font-medium shrink-0">
+                {postingPaused ? (
+                  <>
+                    <button
+                      type="button"
+                      onClick={() => saveWallSettings(true)}
+                      disabled={ownerBusy}
+                      className="btn-press text-[var(--fg-faint)] hover:text-[var(--fg)] transition-colors disabled:opacity-40 disabled:cursor-not-allowed"
+                    >
+                      {ownerBusy ? "saving" : "update message"}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => saveWallSettings(false)}
+                      disabled={ownerBusy}
+                      className="link btn-press disabled:opacity-40 disabled:cursor-not-allowed"
+                    >
+                      {ownerBusy ? "saving" : "enable posting"}
+                    </button>
+                  </>
+                ) : (
+                  <button
+                    type="button"
+                    onClick={() => saveWallSettings(true)}
+                    disabled={ownerBusy}
+                    className="link btn-press disabled:opacity-40 disabled:cursor-not-allowed"
+                  >
+                    {ownerBusy ? "saving" : "disable posting"}
+                  </button>
+                )}
+              </div>
+            </div>
+            {ownerError && (
+              <p className="text-[12px] font-medium text-[var(--link)] mt-2.5" role="alert">{ownerError}</p>
+            )}
+          </div>
+        )}
+
         {/* Composer */}
-        {postingPaused ? (
+        {postingPaused === null ? null : postingPaused ? (
           <div className="border border-[var(--rule)] p-4" role="status">
             <p className="text-[13px] font-medium text-[var(--fg)]">Posting is paused for now</p>
             <p className="mt-1.5 text-[14px] leading-[1.55] text-[var(--fg-soft)]">
-              The wall is getting a lot of new posts after the site was shared, so new notes and drawings are off until things calm down. Existing posts are still here to read.
+              {pausedMessage}
             </p>
           </div>
         ) : (
