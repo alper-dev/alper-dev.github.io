@@ -68,6 +68,7 @@ export default function Wall({ supabaseUrl, supabaseAnonKey }: Props) {
   const [pausedMessage, setPausedMessage] = useState(DEFAULT_PAUSED_MESSAGE);
   const [ownerBusy, setOwnerBusy] = useState(false);
   const [ownerError, setOwnerError] = useState<string | null>(null);
+  const [messageModal, setMessageModal] = useState<"disable" | "edit" | null>(null);
 
   const [tab, setTab] = useState<"note" | "drawing">("note");
   const [name, setName] = useState("");
@@ -183,11 +184,12 @@ export default function Wall({ supabaseUrl, supabaseAnonKey }: Props) {
   }, [sb]);
 
   useEffect(() => {
-    if (!pendingDelete && !pendingBan) return;
+    if (!pendingDelete && !pendingBan && !messageModal) return;
     const onKey = (e: KeyboardEvent) => {
       if (e.key === "Escape") {
         setPendingDelete(null);
         setPendingBan(null);
+        setMessageModal(null);
       }
     };
     window.addEventListener("keydown", onKey);
@@ -198,7 +200,7 @@ export default function Wall({ supabaseUrl, supabaseAnonKey }: Props) {
       dialogOpener.current = null;
       if (opener && document.contains(opener)) opener.focus();
     };
-  }, [pendingDelete, pendingBan]);
+  }, [pendingDelete, pendingBan, messageModal]);
 
   function clearCanvas(feedback = false) {
     const canvas = canvasRef.current;
@@ -329,8 +331,8 @@ export default function Wall({ supabaseUrl, supabaseAnonKey }: Props) {
     setBanning(null);
   }
 
-  async function saveWallSettings(nextPaused: boolean) {
-    if (!ownerKey || ownerBusy) return;
+  async function saveWallSettings(nextPaused: boolean): Promise<boolean> {
+    if (!ownerKey || ownerBusy) return false;
     setOwnerBusy(true);
     setOwnerError(null);
     const { data, error } = await sb.functions.invoke("set-wall-settings", {
@@ -340,7 +342,8 @@ export default function Wall({ supabaseUrl, supabaseAnonKey }: Props) {
         message: pausedMessage.trim(),
       },
     });
-    if (error || data?.ok !== true) {
+    const ok = !error && data?.ok === true;
+    if (!ok) {
       setOwnerError(data?.error === "message_too_long" ? "Message is too long." : "Could not update posting.");
     } else {
       applyWallSettings({
@@ -349,6 +352,7 @@ export default function Wall({ supabaseUrl, supabaseAnonKey }: Props) {
       });
     }
     setOwnerBusy(false);
+    return ok;
   }
 
   function postErrorMessage(data: any, fallback: string): string {
@@ -445,55 +449,44 @@ export default function Wall({ supabaseUrl, supabaseAnonKey }: Props) {
       <div className="font-sans">
         {ownerKey && postingPaused !== null && (
           <div className="border border-[var(--rule)] p-3 mb-4">
-            <div className="flex flex-col gap-3 sm:flex-row sm:items-end">
-              <div className="min-w-0 flex-1">
-                <label
-                  htmlFor="wall-pause-message"
-                  className="block mb-1.5 font-mono text-[10px] uppercase tracking-[0.14em] text-[var(--fg-faint)]"
-                >
-                  Message when posting is closed
-                </label>
-                <input
-                  id="wall-pause-message"
-                  type="text"
-                  value={pausedMessage}
-                  onChange={(e) => setPausedMessage(e.target.value)}
-                  maxLength={300}
-                  placeholder={DEFAULT_PAUSED_MESSAGE}
-                  className="w-full bg-transparent border border-[var(--rule)] px-3 py-2 font-sans text-[13px] text-[var(--fg)] placeholder:text-[var(--fg-faint)] caret-[var(--link)] outline-none transition-colors duration-200 focus:border-[var(--fg-soft)]"
-                />
-              </div>
-              <div className="flex items-center gap-4 font-sans text-[12px] font-medium shrink-0">
-                {postingPaused ? (
-                  <>
-                    <button
-                      type="button"
-                      onClick={() => saveWallSettings(true)}
-                      disabled={ownerBusy}
-                      className="btn-press text-[var(--fg-faint)] hover:text-[var(--fg)] transition-colors disabled:opacity-40 disabled:cursor-not-allowed"
-                    >
-                      {ownerBusy ? "saving" : "update message"}
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => saveWallSettings(false)}
-                      disabled={ownerBusy}
-                      className="link btn-press disabled:opacity-40 disabled:cursor-not-allowed"
-                    >
-                      {ownerBusy ? "saving" : "enable posting"}
-                    </button>
-                  </>
-                ) : (
+            <div className="flex items-center justify-end gap-4 font-sans text-[12px] font-medium">
+              {postingPaused ? (
+                <>
                   <button
                     type="button"
-                    onClick={() => saveWallSettings(true)}
+                    onClick={(e) => {
+                      dialogOpener.current = e.currentTarget;
+                      setOwnerError(null);
+                      setMessageModal("edit");
+                    }}
+                    disabled={ownerBusy}
+                    className="btn-press text-[var(--fg-faint)] hover:text-[var(--fg)] transition-colors disabled:opacity-40 disabled:cursor-not-allowed"
+                  >
+                    update message
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => saveWallSettings(false)}
                     disabled={ownerBusy}
                     className="link btn-press disabled:opacity-40 disabled:cursor-not-allowed"
                   >
-                    {ownerBusy ? "saving" : "disable posting"}
+                    {ownerBusy ? "saving" : "enable posting"}
                   </button>
-                )}
-              </div>
+                </>
+              ) : (
+                <button
+                  type="button"
+                  onClick={(e) => {
+                    dialogOpener.current = e.currentTarget;
+                    setOwnerError(null);
+                    setMessageModal("disable");
+                  }}
+                  disabled={ownerBusy}
+                  className="link btn-press disabled:opacity-40 disabled:cursor-not-allowed"
+                >
+                  {ownerBusy ? "saving" : "disable posting"}
+                </button>
+              )}
             </div>
             {ownerError && (
               <p className="text-[12px] font-medium text-[var(--link)] mt-2.5" role="alert">{ownerError}</p>
@@ -818,6 +811,74 @@ export default function Wall({ supabaseUrl, supabaseAnonKey }: Props) {
                     className="link btn-press"
                   >
                     ban
+                  </button>
+                </div>
+              </motion.div>
+            </motion.div>
+          )}
+        </AnimatePresence>
+
+        <AnimatePresence>
+          {messageModal && (
+            <motion.div
+              key="pause-message-backdrop"
+              className="fixed inset-0 z-50 flex items-center justify-center bg-black/45 px-6 backdrop-blur-[2px]"
+              onClick={() => setMessageModal(null)}
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1 }}
+              exit={{ opacity: 0, transition: { duration: 0.16, ease: "easeIn" } }}
+              transition={{ duration: 0.22, ease: "easeOut" }}
+            >
+              <motion.div
+                role="dialog"
+                aria-modal="true"
+                aria-labelledby="pause-message-title"
+                className="w-full max-w-sm bg-[var(--bg)] border border-[var(--rule)] p-5 shadow-[0_30px_70px_-24px_rgba(0,0,0,0.55)]"
+                onClick={(e) => e.stopPropagation()}
+                initial={{ opacity: 0, y: 16, scale: 0.95 }}
+                animate={{ opacity: 1, y: 0, scale: 1 }}
+                exit={{ opacity: 0, y: 10, scale: 0.97, transition: { duration: 0.14, ease: "easeIn" } }}
+                transition={{ type: "spring", stiffness: 380, damping: 30, mass: 0.8 }}
+              >
+                <h2 id="pause-message-title" className="text-title text-[var(--fg)] mb-3">
+                  {messageModal === "disable" ? "Disable posting" : "Edit paused message"}
+                </h2>
+                <label
+                  htmlFor="wall-pause-message"
+                  className="block mb-1.5 font-mono text-[10px] uppercase tracking-[0.14em] text-[var(--fg-faint)]"
+                >
+                  Message shown to visitors
+                </label>
+                <input
+                  id="wall-pause-message"
+                  type="text"
+                  autoFocus
+                  value={pausedMessage}
+                  onChange={(e) => setPausedMessage(e.target.value)}
+                  maxLength={300}
+                  placeholder={DEFAULT_PAUSED_MESSAGE}
+                  className="w-full bg-transparent border border-[var(--rule)] px-3 py-2 font-sans text-[13px] text-[var(--fg)] placeholder:text-[var(--fg-faint)] caret-[var(--link)] outline-none transition-colors duration-200 focus:border-[var(--fg-soft)]"
+                />
+                {ownerError && (
+                  <p className="text-[12px] font-medium text-[var(--link)] mt-2.5" role="alert">{ownerError}</p>
+                )}
+                <div className="flex items-center justify-end gap-5 font-sans text-[13px] font-medium mt-5">
+                  <button
+                    type="button"
+                    onClick={() => setMessageModal(null)}
+                    className="btn-press text-[var(--fg-faint)] hover:text-[var(--fg)] transition-colors"
+                  >
+                    cancel
+                  </button>
+                  <button
+                    type="button"
+                    onClick={async () => {
+                      if (await saveWallSettings(true)) setMessageModal(null);
+                    }}
+                    disabled={ownerBusy}
+                    className="link btn-press disabled:opacity-40 disabled:cursor-not-allowed"
+                  >
+                    {ownerBusy ? "saving" : messageModal === "disable" ? "disable posting" : "save message"}
                   </button>
                 </div>
               </motion.div>

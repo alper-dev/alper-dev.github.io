@@ -11,10 +11,10 @@ const MAX_NAME = 40;
 const MAX_IMAGE_BYTES = 512 * 1024;
 const DEFAULT_PAUSED_MESSAGE = "Posting is paused for now. Check back later.";
 
-// Stricter: 2 posts per 20 minutes, 5 per day per IP, 60 per hour across the whole wall.
-const SHORT_LIMIT = { count: 2, windowMs: 20 * 60 * 1000 };
-const DAILY_LIMIT = { count: 5, windowMs: 24 * 60 * 60 * 1000 };
-const GLOBAL_LIMIT = { count: 60, windowMs: 60 * 60 * 1000 };
+// Stricter: 2 posts per 30 minutes, 3 per day per IP, 40 per hour across the whole wall.
+const SHORT_LIMIT = { count: 2, windowMs: 30 * 60 * 1000 };
+const DAILY_LIMIT = { count: 3, windowMs: 24 * 60 * 60 * 1000 };
+const GLOBAL_LIMIT = { count: 40, windowMs: 60 * 60 * 1000 };
 
 function json(body: unknown, status = 200) {
   return new Response(JSON.stringify(body), {
@@ -150,7 +150,7 @@ Deno.serve(async (req) => {
     return json({ ok: false, error: "server_error" }, 500);
   }
   if ((shortRes.count ?? 0) >= SHORT_LIMIT.count) {
-    return json({ ok: false, error: "rate_limited", retry_after_minutes: 20 }, 200);
+    return json({ ok: false, error: "rate_limited", retry_after_minutes: 30 }, 200);
   }
   if ((dailyRes.count ?? 0) >= DAILY_LIMIT.count) {
     return json({ ok: false, error: "rate_limited", retry_after_minutes: 24 * 60 }, 200);
