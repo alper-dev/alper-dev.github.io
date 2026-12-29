@@ -17,17 +17,17 @@ import site from "@/content/site.json";
       <div class="reveal-item" style="--i: 0">
         <h2 class="text-title text-[var(--fg)] mb-2">Wall posts</h2>
         <p>When you post a note or a drawing on the wall, the text or image and the optional name you enter are stored in Supabase (EU region) and shown publicly. It is visible to everyone. Do not post personal information. You can delete your own post from the same browser you posted it in.</p>
-        <p class="mt-2">To stop spam, the server stores a hashed IP address with each post and uses it only for rate limiting.</p>
+        <p class="mt-2">To stop spam, the server stores a hashed IP address with each post. It is used only for rate limits and for removing spam or abuse. It is not shown publicly.</p>
       </div>
 
       <div class="reveal-item" style="--i: 1">
         <h2 class="text-title text-[var(--fg)] mb-2">Your browser</h2>
-        <p>This site does not set cookies. Your browser's local storage keeps your theme choice and a short cache of GitHub star counts. That data stays on your device and is never sent to me.</p>
+        <p>This site does not set cookies. Your browser's local storage keeps your theme choice, a short cache of GitHub star counts, and a private delete key for posts you make on the wall. That data stays on your device. The delete key is only sent when you delete your own post.</p>
       </div>
 
       <div class="reveal-item" style="--i: 2">
         <h2 class="text-title text-[var(--fg)] mb-2">Requests to other services</h2>
-        <p>The site is hosted on GitHub Pages. Opening a page makes your browser contact GitHub, and the wall loads data and drawings from Supabase. Star counts are loaded from the GitHub API. These services may log your IP address and basic request data for security and operation. I do not use that data to track you.</p>
+        <p>The site is hosted on GitHub Pages. Opening a page makes your browser contact GitHub, and the wall loads data and drawings from Supabase (EU region) and calls Supabase Edge Functions for posting and deleting. Star counts are loaded from the GitHub API. These services may log your IP address and basic request data for security and operation. I do not use that data to track you.</p>
       </div>
 
       <div class="reveal-item" style="--i: 3">
