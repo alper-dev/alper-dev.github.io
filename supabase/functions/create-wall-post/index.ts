@@ -103,6 +103,14 @@ Deno.serve(async (req) => {
     Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!,
   );
 
+  const { data: ban, error: banError } = await admin
+    .from("wall_bans")
+    .select("ip_hash")
+    .eq("ip_hash", ipHash)
+    .maybeSingle();
+  if (banError) return json({ ok: false, error: "server_error" }, 500);
+  if (ban) return json({ ok: false, error: "banned" }, 200);
+
   const now = Date.now();
   const sinceShort = new Date(now - SHORT_LIMIT.windowMs).toISOString();
   const sinceDaily = new Date(now - DAILY_LIMIT.windowMs).toISOString();

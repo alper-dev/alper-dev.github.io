@@ -23,15 +23,17 @@ Deno.serve(async (req) => {
   if (req.method !== "POST") return json({ error: "method not allowed" }, 405);
 
   let id: string;
-  let token: string;
+  let token: string | null = null;
+  let ownerKey: string | null = null;
   try {
     const body = await req.json();
     id = body.id;
-    token = body.token;
+    if (typeof body.token === "string" && body.token) token = body.token;
+    if (typeof body.ownerKey === "string" && body.ownerKey) ownerKey = body.ownerKey;
   } catch {
     return json({ error: "bad request" }, 400);
   }
-  if (typeof id !== "string" || typeof token !== "string" || !id || !token) {
+  if (typeof id !== "string" || !id || (!token && !ownerKey)) {
     return json({ error: "bad request" }, 400);
   }
 
@@ -47,13 +49,28 @@ Deno.serve(async (req) => {
     .maybeSingle();
 
   if (findError) return json({ error: "lookup failed" }, 500);
-  if (!post || !post.delete_hash) return json({ error: "forbidden" }, 403);
+  if (!post) return json({ error: "forbidden" }, 403);
 
-  const hash = await sha256Hex(token);
-  if (hash.length !== post.delete_hash.length) return json({ error: "forbidden" }, 403);
-  let diff = 0;
-  for (let i = 0; i < hash.length; i++) diff |= hash.charCodeAt(i) ^ post.delete_hash.charCodeAt(i);
-  if (diff !== 0) return json({ error: "forbidden" }, 403);
+  let allowed = false;
+  if (token && post.delete_hash) {
+    const hash = await sha256Hex(token);
+    if (hash.length === post.delete_hash.length) {
+      let diff = 0;
+      for (let i = 0; i < hash.length; i++) diff |= hash.charCodeAt(i) ^ post.delete_hash.charCodeAt(i);
+      allowed = diff === 0;
+    }
+  }
+  if (!allowed && ownerKey) {
+    const configured = Deno.env.get("WALL_OWNER_KEY");
+    if (configured && configured.length === ownerKey.length) {
+      let diff = 0;
+      for (let i = 0; i < configured.length; i++) {
+        diff |= configured.charCodeAt(i) ^ ownerKey.charCodeAt(i);
+      }
+      allowed = diff === 0;
+    }
+  }
+  if (!allowed) return json({ error: "forbidden" }, 403);
 
   if (post.drawing_path) {
     const { error } = await admin.storage.from("wall-drawings").remove([post.drawing_path]);

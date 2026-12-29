@@ -57,6 +57,7 @@ export default function Wall({ supabaseUrl, supabaseAnonKey, postingPaused = fal
   const [posts, setPosts] = useState<WallPost[]>([]);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState<string | null>(null);
+  const [ownerKey, setOwnerKey] = useState<string | null>(null);
 
   const [tab, setTab] = useState<"note" | "drawing">("note");
   const [name, setName] = useState("");
@@ -104,6 +105,20 @@ export default function Wall({ supabaseUrl, supabaseAnonKey, postingPaused = fal
   }
 
   useEffect(() => {
+    let key: string | null = null;
+    const fromHash = window.location.hash.match(/(?:^#|&)owner=([^&]+)/);
+    if (fromHash?.[1]) {
+      key = decodeURIComponent(fromHash[1]);
+      try {
+        localStorage.setItem("wall-owner-key", key);
+      } catch {}
+      history.replaceState(null, "", window.location.pathname + window.location.search);
+    } else {
+      try {
+        key = localStorage.getItem("wall-owner-key");
+      } catch {}
+    }
+    if (key) setOwnerKey(key);
     loadPosts();
     const channel = sb
       .channel("wall_posts_changes")
@@ -225,12 +240,15 @@ export default function Wall({ supabaseUrl, supabaseAnonKey, postingPaused = fal
 
   async function deletePost(post: WallPost) {
     const token = owned[post.id];
-    if (!token || deleting) return;
+    if ((!token && !ownerKey) || deleting) return;
     setPendingDelete(null);
     setDeleting(post.id);
     setDeleteError(null);
+    const credentials: Record<string, string> = { id: post.id };
+    if (token) credentials.token = token;
+    if (ownerKey) credentials.ownerKey = ownerKey;
     const { data, error } = await sb.functions.invoke("delete-wall-post", {
-      body: { id: post.id, token },
+      body: credentials,
     });
     if (error || data?.ok !== true) {
       setDeleteError("Could not delete your post. Try again.");
@@ -256,6 +274,8 @@ export default function Wall({ supabaseUrl, supabaseAnonKey, postingPaused = fal
         return "The wall is busy right now. Try again in a bit.";
       case "paused":
         return "Posting is paused for now. Check back later.";
+      case "banned":
+        return "Posting is not available for you.";
       case "invalid_note":
         return "Note is empty or too long.";
       case "invalid_name":
@@ -483,7 +503,9 @@ export default function Wall({ supabaseUrl, supabaseAnonKey, postingPaused = fal
             <button type="button" onClick={loadPosts} className="text-[14px] font-medium link btn-press">retry</button>
           </div>
         ) : posts.length === 0 ? (
-          <p className="font-serif text-[17px] italic text-[var(--fg-soft)] mt-6 panel-in">No posts yet. Be the first.</p>
+          <p className="font-serif text-[17px] italic text-[var(--fg-soft)] mt-6 panel-in">
+            {postingPaused ? "No posts right now." : "No posts yet. Be the first."}
+          </p>
         ) : (
           <ul className="grid sm:grid-cols-2 gap-4 mt-6">
             <AnimatePresence>
@@ -525,7 +547,7 @@ export default function Wall({ supabaseUrl, supabaseAnonKey, postingPaused = fal
                       </span>
                       <span className="font-mono text-[11px] text-[var(--fg-faint)] tabular">{timeAgo(p.created_at)}</span>
                     </span>
-                    {owned[p.id] && (
+                    {(owned[p.id] || ownerKey) && (
                       <button
                         type="button"
                         onClick={(e) => {
