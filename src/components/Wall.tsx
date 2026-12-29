@@ -79,6 +79,7 @@ export default function Wall({ supabaseUrl, supabaseAnonKey }: Props) {
   const [deleting, setDeleting] = useState<string | null>(null);
   const [deleteError, setDeleteError] = useState<string | null>(null);
   const [pendingDelete, setPendingDelete] = useState<WallPost | null>(null);
+  const [showPausedInfo, setShowPausedInfo] = useState(false);
   const [banning, setBanning] = useState<string | null>(null);
   const [banError, setBanError] = useState<string | null>(null);
   const [pendingBan, setPendingBan] = useState<WallPost | null>(null);
@@ -183,11 +184,12 @@ export default function Wall({ supabaseUrl, supabaseAnonKey }: Props) {
   }, [sb]);
 
   useEffect(() => {
-    if (!pendingDelete && !pendingBan) return;
+    if (!pendingDelete && !pendingBan && !showPausedInfo) return;
     const onKey = (e: KeyboardEvent) => {
       if (e.key === "Escape") {
         setPendingDelete(null);
         setPendingBan(null);
+        setShowPausedInfo(false);
       }
     };
     window.addEventListener("keydown", onKey);
@@ -198,7 +200,7 @@ export default function Wall({ supabaseUrl, supabaseAnonKey }: Props) {
       dialogOpener.current = null;
       if (opener && document.contains(opener)) opener.focus();
     };
-  }, [pendingDelete, pendingBan]);
+  }, [pendingDelete, pendingBan, showPausedInfo]);
 
   function clearCanvas(feedback = false) {
     const canvas = canvasRef.current;
@@ -503,11 +505,46 @@ export default function Wall({ supabaseUrl, supabaseAnonKey }: Props) {
 
         {/* Composer */}
         {postingPaused === null ? null : postingPaused ? (
-          <div className="border border-[var(--rule)] p-4" role="status">
-            <p className="text-[13px] font-medium text-[var(--fg)]">Posting is paused for now</p>
-            <p className="mt-1.5 text-[14px] leading-[1.55] text-[var(--fg-soft)]">
-              {pausedMessage}
-            </p>
+          <div className="border border-[var(--rule)] p-4">
+            <div className="flex items-center justify-between gap-4">
+              <div className="flex items-center gap-5 text-[13px] font-medium">
+                {TABS.map((t) => {
+                  const active = tab === t.id;
+                  return (
+                    <button
+                      key={t.id}
+                      type="button"
+                      aria-pressed={active}
+                      onClick={() => { setTab(t.id); setSubmitError(null); }}
+                      className={`relative pb-2 -mb-2 transition-colors duration-300 ${
+                        active
+                          ? "text-[var(--fg)]"
+                          : "text-[var(--fg-faint)] hover:text-[var(--fg-soft)]"
+                      }`}
+                    >
+                      {t.label}
+                      {active && (
+                        <motion.span
+                          layoutId="wall-tab-indicator"
+                          className="absolute left-0 right-0 bottom-0 h-[2px] bg-[var(--link)]"
+                          transition={{ type: "spring", stiffness: 480, damping: 36 }}
+                        />
+                      )}
+                    </button>
+                  );
+                })}
+              </div>
+              <button
+                type="button"
+                onClick={(e) => {
+                  dialogOpener.current = e.currentTarget;
+                  setShowPausedInfo(true);
+                }}
+                className="btn-press font-sans text-[12px] font-medium link shrink-0"
+              >
+                {tab === "note" ? "post note" : "post drawing"}
+              </button>
+            </div>
           </div>
         ) : (
         <div className="border border-[var(--rule)] p-4 transition-colors duration-300 focus-within:border-[var(--fg-faint)]">
@@ -818,6 +855,47 @@ export default function Wall({ supabaseUrl, supabaseAnonKey }: Props) {
                     className="link btn-press"
                   >
                     ban
+                  </button>
+                </div>
+              </motion.div>
+            </motion.div>
+          )}
+        </AnimatePresence>
+
+        <AnimatePresence>
+          {showPausedInfo && (
+            <motion.div
+              key="paused-backdrop"
+              className="fixed inset-0 z-50 flex items-center justify-center bg-black/45 px-6 backdrop-blur-[2px]"
+              onClick={() => setShowPausedInfo(false)}
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1 }}
+              exit={{ opacity: 0, transition: { duration: 0.16, ease: "easeIn" } }}
+              transition={{ duration: 0.22, ease: "easeOut" }}
+            >
+              <motion.div
+                role="dialog"
+                aria-modal="true"
+                aria-labelledby="paused-title"
+                className="w-full max-w-sm bg-[var(--bg)] border border-[var(--rule)] p-5 shadow-[0_30px_70px_-24px_rgba(0,0,0,0.55)]"
+                onClick={(e) => e.stopPropagation()}
+                initial={{ opacity: 0, y: 16, scale: 0.95 }}
+                animate={{ opacity: 1, y: 0, scale: 1 }}
+                exit={{ opacity: 0, y: 10, scale: 0.97, transition: { duration: 0.14, ease: "easeIn" } }}
+                transition={{ type: "spring", stiffness: 380, damping: 30, mass: 0.8 }}
+              >
+                <h2 id="paused-title" className="text-title text-[var(--fg)] mb-2">Posting is paused for now</h2>
+                <p className="text-[14px] text-[var(--fg-soft)] leading-[1.55] mb-5">
+                  {pausedMessage}
+                </p>
+                <div className="flex items-center justify-end font-sans text-[13px] font-medium">
+                  <button
+                    autoFocus
+                    type="button"
+                    onClick={() => setShowPausedInfo(false)}
+                    className="link btn-press"
+                  >
+                    close
                   </button>
                 </div>
               </motion.div>
