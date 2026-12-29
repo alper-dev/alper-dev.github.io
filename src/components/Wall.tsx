@@ -79,6 +79,9 @@ export default function Wall({ supabaseUrl, supabaseAnonKey }: Props) {
   const [deleting, setDeleting] = useState<string | null>(null);
   const [deleteError, setDeleteError] = useState<string | null>(null);
   const [pendingDelete, setPendingDelete] = useState<WallPost | null>(null);
+  const [banning, setBanning] = useState<string | null>(null);
+  const [banError, setBanError] = useState<string | null>(null);
+  const [pendingBan, setPendingBan] = useState<WallPost | null>(null);
 
   const dialogOpener = useRef<HTMLElement | null>(null);
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
@@ -180,9 +183,12 @@ export default function Wall({ supabaseUrl, supabaseAnonKey }: Props) {
   }, [sb]);
 
   useEffect(() => {
-    if (!pendingDelete) return;
+    if (!pendingDelete && !pendingBan) return;
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape") setPendingDelete(null);
+      if (e.key === "Escape") {
+        setPendingDelete(null);
+        setPendingBan(null);
+      }
     };
     window.addEventListener("keydown", onKey);
     return () => {
@@ -192,7 +198,7 @@ export default function Wall({ supabaseUrl, supabaseAnonKey }: Props) {
       dialogOpener.current = null;
       if (opener && document.contains(opener)) opener.focus();
     };
-  }, [pendingDelete]);
+  }, [pendingDelete, pendingBan]);
 
   function clearCanvas(feedback = false) {
     const canvas = canvasRef.current;
@@ -298,6 +304,29 @@ export default function Wall({ supabaseUrl, supabaseAnonKey }: Props) {
       } catch {}
     }
     setDeleting(null);
+  }
+
+  async function banPost(post: WallPost) {
+    if (!ownerKey || banning) return;
+    setPendingBan(null);
+    setBanning(post.id);
+    setBanError(null);
+    const { data, error } = await sb.functions.invoke("ban-wall-post", {
+      body: { id: post.id, ownerKey },
+    });
+    if (error || data?.ok !== true) {
+      setBanError("Could not ban this owner. Try again.");
+    } else {
+      const ids: string[] = Array.isArray(data.deletedIds) ? data.deletedIds : [post.id];
+      const removed = new Set(ids);
+      setPosts((prev) => prev.filter((p) => !removed.has(p.id)));
+      for (const id of ids) {
+        try {
+          localStorage.removeItem(tokenKey(id));
+        } catch {}
+      }
+    }
+    setBanning(null);
   }
 
   async function saveWallSettings(nextPaused: boolean) {
@@ -593,8 +622,8 @@ export default function Wall({ supabaseUrl, supabaseAnonKey }: Props) {
         </div>
         )}
 
-        {deleteError && (
-          <p className="text-[12px] font-medium text-[var(--link)] mt-6 panel-in" role="alert">{deleteError}</p>
+        {(deleteError || banError) && (
+          <p className="text-[12px] font-medium text-[var(--link)] mt-6 panel-in" role="alert">{deleteError || banError}</p>
         )}
 
         {/* Posts */}
@@ -661,6 +690,21 @@ export default function Wall({ supabaseUrl, supabaseAnonKey }: Props) {
                       </span>
                       <span className="font-mono text-[11px] text-[var(--fg-faint)] tabular">{timeAgo(p.created_at)}</span>
                     </span>
+                    <span className="flex items-baseline gap-3 shrink-0">
+                      {ownerKey && (
+                        <button
+                          type="button"
+                          onClick={(e) => {
+                            dialogOpener.current = e.currentTarget;
+                            setPendingBan(p);
+                          }}
+                          disabled={banning === p.id || deleting === p.id}
+                          aria-label={`Ban owner of post by ${p.author ?? "anonymous"}`}
+                          className="btn-press font-sans text-[11px] font-medium text-[var(--fg-faint)] hover:text-[var(--link)] transition-colors disabled:opacity-40 disabled:cursor-not-allowed"
+                        >
+                          {banning === p.id ? "banning" : "ban"}
+                        </button>
+                      )}
                     {(owned[p.id] || ownerKey) && (
                       <button
                         type="button"
@@ -668,13 +712,14 @@ export default function Wall({ supabaseUrl, supabaseAnonKey }: Props) {
                           dialogOpener.current = e.currentTarget;
                           setPendingDelete(p);
                         }}
-                        disabled={deleting === p.id}
+                        disabled={deleting === p.id || banning === p.id}
                         aria-label={`Delete post by ${p.author ?? "anonymous"}`}
                         className="btn-press font-sans text-[11px] font-medium text-[var(--fg-faint)] hover:text-[var(--link)] transition-colors disabled:opacity-40 disabled:cursor-not-allowed"
                       >
                         {deleting === p.id ? "deleting…" : "delete"}
                       </button>
                     )}
+                    </span>
                   </div>
                 </motion.li>
               ))}
@@ -723,6 +768,56 @@ export default function Wall({ supabaseUrl, supabaseAnonKey }: Props) {
                     className="link btn-press"
                   >
                     delete
+                  </button>
+                </div>
+              </motion.div>
+            </motion.div>
+          )}
+        </AnimatePresence>
+
+        <AnimatePresence>
+          {pendingBan && (
+            <motion.div
+              key="ban-backdrop"
+              className="fixed inset-0 z-50 flex items-center justify-center bg-black/45 px-6 backdrop-blur-[2px]"
+              onClick={() => setPendingBan(null)}
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1 }}
+              exit={{ opacity: 0, transition: { duration: 0.16, ease: "easeIn" } }}
+              transition={{ duration: 0.22, ease: "easeOut" }}
+            >
+              <motion.div
+                role="dialog"
+                aria-modal="true"
+                aria-labelledby="ban-post-title"
+                className="w-full max-w-sm bg-[var(--bg)] border border-[var(--rule)] p-5 shadow-[0_30px_70px_-24px_rgba(0,0,0,0.55)]"
+                onClick={(e) => e.stopPropagation()}
+                initial={{ opacity: 0, y: 16, scale: 0.95 }}
+                animate={{ opacity: 1, y: 0, scale: 1 }}
+                exit={{ opacity: 0, y: 10, scale: 0.97, transition: { duration: 0.14, ease: "easeIn" } }}
+                transition={{ type: "spring", stiffness: 380, damping: 30, mass: 0.8 }}
+              >
+                <h2 id="ban-post-title" className="text-title text-[var(--fg)] mb-2">Ban this owner?</h2>
+                <p className="text-[14px] text-[var(--fg-soft)] leading-[1.5] mb-5">
+                  This deletes this post and every post from the same owner, and blocks them from posting again.
+                </p>
+                <div className="flex items-center justify-end gap-5 font-sans text-[13px] font-medium">
+                  <button
+                    autoFocus
+                    type="button"
+                    onClick={() => setPendingBan(null)}
+                    className="btn-press text-[var(--fg-faint)] hover:text-[var(--fg)] transition-colors"
+                  >
+                    cancel
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      if (pendingBan) banPost(pendingBan);
+                    }}
+                    className="link btn-press"
+                  >
+                    ban
                   </button>
                 </div>
               </motion.div>

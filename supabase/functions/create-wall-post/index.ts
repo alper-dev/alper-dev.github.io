@@ -183,6 +183,15 @@ Deno.serve(async (req) => {
     return json({ ok: false, error: "server_error" }, 500);
   }
 
+  const { error: ownerError } = await admin
+    .from("wall_post_owners")
+    .insert({ post_id: post.id, ip_hash: ipHash });
+  if (ownerError) {
+    await admin.from("wall_posts").delete().eq("id", post.id);
+    if (drawingPath) await admin.storage.from("wall-drawings").remove([drawingPath]);
+    return json({ ok: false, error: "server_error" }, 500);
+  }
+
   await admin.from("wall_post_events").insert({ ip_hash: ipHash });
 
   return json({ ok: true, post });
