@@ -14,6 +14,7 @@ type WallPost = {
 type Props = {
   supabaseUrl: string;
   supabaseAnonKey: string;
+  postingPaused?: boolean;
 };
 
 const MAX_NOTE = 500;
@@ -49,7 +50,7 @@ function timeAgo(iso: string): string {
   return new Date(iso).toLocaleDateString();
 }
 
-export default function Wall({ supabaseUrl, supabaseAnonKey }: Props) {
+export default function Wall({ supabaseUrl, supabaseAnonKey, postingPaused = false }: Props) {
   const sb = useMemo(() => createClient(supabaseUrl, supabaseAnonKey), [supabaseUrl, supabaseAnonKey]);
   const reduce = useReducedMotion();
 
@@ -253,6 +254,8 @@ export default function Wall({ supabaseUrl, supabaseAnonKey }: Props) {
         return `Posting too fast. Try again in ${data.retry_after_minutes} min.`;
       case "busy":
         return "The wall is busy right now. Try again in a bit.";
+      case "paused":
+        return "Posting is paused for now. Check back later.";
       case "invalid_note":
         return "Note is empty or too long.";
       case "invalid_name":
@@ -336,6 +339,14 @@ export default function Wall({ supabaseUrl, supabaseAnonKey }: Props) {
     <MotionConfig reducedMotion="user">
       <div className="font-sans">
         {/* Composer */}
+        {postingPaused ? (
+          <div className="border border-[var(--rule)] p-4" role="status">
+            <p className="text-[13px] font-medium text-[var(--fg)]">Posting is paused for now</p>
+            <p className="mt-1.5 text-[14px] leading-[1.55] text-[var(--fg-soft)]">
+              The wall is getting a lot of new posts after the site was shared, so new notes and drawings are off until things calm down. Existing posts are still here to read.
+            </p>
+          </div>
+        ) : (
         <div className="border border-[var(--rule)] p-4 transition-colors duration-300 focus-within:border-[var(--fg-faint)]">
           <div className="flex items-center gap-5 text-[13px] font-medium mb-4">
             {TABS.map((t) => {
@@ -446,6 +457,7 @@ export default function Wall({ supabaseUrl, supabaseAnonKey }: Props) {
             <p className="text-[12px] font-medium text-[var(--link)] mt-3 panel-in" role="alert">{submitError}</p>
           )}
         </div>
+        )}
 
         {deleteError && (
           <p className="text-[12px] font-medium text-[var(--link)] mt-6 panel-in" role="alert">{deleteError}</p>

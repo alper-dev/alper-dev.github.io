@@ -10,6 +10,10 @@ const MAX_NOTE = 500;
 const MAX_NAME = 40;
 const MAX_IMAGE_BYTES = 512 * 1024;
 
+// Temporary switch: while true, new posts are rejected and the site shows a
+// notice in place of the composer. Set to false and redeploy to reopen.
+const POSTING_PAUSED = true;
+
 // Stricter: 2 posts per 10 minutes, 10 per day per IP, 100 per hour across the whole wall.
 const SHORT_LIMIT = { count: 2, windowMs: 10 * 60 * 1000 };
 const DAILY_LIMIT = { count: 10, windowMs: 24 * 60 * 60 * 1000 };
@@ -35,6 +39,7 @@ function isPng(bytes: Uint8Array) {
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: corsHeaders });
   if (req.method !== "POST") return json({ ok: false, error: "bad_request" }, 405);
+  if (POSTING_PAUSED) return json({ ok: false, error: "paused" }, 200);
 
   let input: Record<string, unknown>;
   try {
