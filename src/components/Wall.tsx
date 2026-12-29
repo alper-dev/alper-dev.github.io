@@ -64,40 +64,6 @@ function wallLook(id: string) {
   return { rotate: rotations[n % rotations.length], paper: n % 4 };
 }
 
-const demoSvg = (inner: string) =>
-  `data:image/svg+xml,${encodeURIComponent(
-    `<svg xmlns="http://www.w3.org/2000/svg" width="640" height="400" viewBox="0 0 640 400"><g fill="none" stroke="#000" stroke-width="8" stroke-linecap="round" stroke-linejoin="round">${inner}</g></svg>`
-  )}`;
-
-const DEMO_DRAWINGS: Record<string, string> = {
-  "demo:heart": demoSvg(
-    `<path d="M320 330 C 215 258, 145 195, 175 122 C 205 58, 290 68, 320 142 C 350 68, 435 58, 465 122 C 495 195, 425 258, 320 330 Z"/><path d="M250 150 C 235 170, 240 195, 255 210"/>`
-  ),
-  "demo:smiley": demoSvg(
-    `<circle cx="320" cy="200" r="110"/><circle cx="285" cy="170" r="9" fill="#000"/><circle cx="355" cy="170" r="9" fill="#000"/><path d="M265 235 C 295 280, 345 280, 375 235"/>`
-  ),
-  "demo:house": demoSvg(
-    `<path d="M200 320 L 200 200 L 320 110 L 440 200 L 440 320 Z"/><path d="M285 320 L 285 255 L 355 255 L 355 320"/><path d="M170 212 L 320 95 L 470 212"/>`
-  ),
-  "demo:stars": demoSvg(
-    `<path d="M230 130 L 255 200 L 330 200 L 270 245 L 290 315 L 230 275 L 170 315 L 190 245 L 130 200 L 205 200 Z"/><path d="M430 150 L 445 190 L 490 190 L 455 215 L 465 255 L 430 230 L 395 255 L 405 215 L 370 190 L 415 190 Z"/><circle cx="520" cy="130" r="5" fill="#000"/><circle cx="120" cy="300" r="5" fill="#000"/>`
-  ),
-};
-
-const DEMO_POSTS: WallPost[] = [
-  { id: "demo-1", kind: "note", body: "First time on this wall. It looks great!", author: "Deniz", drawing_path: null, created_at: "" },
-  { id: "demo-2", kind: "drawing", body: null, author: "Mert", drawing_path: "demo:heart", created_at: "" },
-  { id: "demo-3", kind: "note", body: "Hi from Ankara. Good luck with the exam!", author: null, drawing_path: null, created_at: "" },
-  { id: "demo-4", kind: "note", body: "Clipo is very fast. Nice work.", author: "suna", drawing_path: null, created_at: "" },
-  { id: "demo-5", kind: "drawing", body: null, author: null, drawing_path: "demo:smiley", created_at: "" },
-  { id: "demo-6", kind: "note", body: "The wall is a fun idea. Please keep it open.", author: "Kaan", drawing_path: null, created_at: "" },
-  { id: "demo-7", kind: "drawing", body: null, author: "elif", drawing_path: "demo:house", created_at: "" },
-  { id: "demo-8", kind: "note", body: "Came here from GitHub. I like the simple design and the dark theme a lot.", author: "Ali", drawing_path: null, created_at: "" },
-  { id: "demo-9", kind: "drawing", body: null, author: null, drawing_path: "demo:stars", created_at: "" },
-  { id: "demo-10", kind: "note", body: "hello world", author: null, drawing_path: null, created_at: "" },
-];
-const DEMO_AGES = [2, 18, 55, 130, 300, 700, 1500, 2600, 4300, 8200];
-
 export default function Wall({ supabaseUrl, supabaseAnonKey }: Props) {
   const sb = useMemo(() => createClient(supabaseUrl, supabaseAnonKey), [supabaseUrl, supabaseAnonKey]);
   const reduce = useReducedMotion();
@@ -133,7 +99,7 @@ export default function Wall({ supabaseUrl, supabaseAnonKey }: Props) {
   const [hasDrawing, setHasDrawing] = useState(false);
 
   const imageUrl = (path: string) =>
-    DEMO_DRAWINGS[path] ?? `${supabaseUrl}/storage/v1/object/public/wall-drawings/${path}`;
+    `${supabaseUrl}/storage/v1/object/public/wall-drawings/${path}`;
 
   function applyWallSettings(row: Partial<WallSettingsRow> | null | undefined) {
     if (!row) return;
@@ -152,17 +118,6 @@ export default function Wall({ supabaseUrl, supabaseAnonKey }: Props) {
   }
 
   async function loadPosts() {
-    if (import.meta.env.DEV && new URLSearchParams(window.location.search).has("wallDemo")) {
-      const now = Date.now();
-      setPosts(
-        DEMO_POSTS.map((p, i) => ({
-          ...p,
-          created_at: new Date(now - DEMO_AGES[i] * 60 * 1000).toISOString(),
-        }))
-      );
-      setLoading(false);
-      return;
-    }
     setLoading(true);
     setLoadError(null);
     const { data, error } = await sb
