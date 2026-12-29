@@ -3,32 +3,34 @@ import Base from "@/layouts/Base.astro";
 import site from "@/content/site.json";
 ---
 <Base title={`Privacy - ${site.name}`} description="What this site stores and what it does not.">
-  <main class="max-w-[640px] mx-auto px-6 pt-24 md:pt-32 pb-32">
-    <div class="eyebrow mb-5">Privacy</div>
-    <h1 class="text-display mb-8">Privacy</h1>
+  <main class="relative z-10 max-w-[640px] mx-auto px-6 pt-24 md:pt-32 pb-32">
+    <div class="reveal-group">
+      <div class="eyebrow mb-5 reveal-item" style="--i: 0">Privacy</div>
+      <h1 class="text-display mb-8 reveal-item" style="--i: 1">Privacy</h1>
 
-    <p class="text-lede text-[var(--fg-soft)] mb-10">
-      Short version: no cookies, no analytics, no tracking. This is a personal site, not a service.
-    </p>
+      <p class="text-lede text-[var(--fg-soft)] mb-10 reveal-item" style="--i: 2">
+        Short version: no cookies, no analytics, no tracking. This is a personal site, not a service.
+      </p>
+    </div>
 
-    <div class="space-y-8 text-[18px] leading-[1.65] text-[var(--fg-soft)] border-t border-[var(--rule)] pt-10">
-      <div>
+    <div class="section reveal-group space-y-8 text-[18px] leading-[1.65] text-[var(--fg-soft)] pt-10">
+      <div class="reveal-item" style="--i: 0">
         <h2 class="text-title text-[var(--fg)] mb-2">Wall posts</h2>
         <p>When you post a note or a drawing on the wall, the text or image and the optional name you enter are stored in Supabase (EU region) and shown publicly. It is visible to everyone. Do not post personal information. You can delete your own post from the same browser you posted it in.</p>
         <p class="mt-2">To stop spam, the server stores a hashed IP address with each post and uses it only for rate limiting.</p>
       </div>
 
-      <div>
+      <div class="reveal-item" style="--i: 1">
         <h2 class="text-title text-[var(--fg)] mb-2">Your browser</h2>
         <p>This site does not set cookies. Your browser's local storage keeps your theme choice and a short cache of GitHub star counts. That data stays on your device and is never sent to me.</p>
       </div>
 
-      <div>
+      <div class="reveal-item" style="--i: 2">
         <h2 class="text-title text-[var(--fg)] mb-2">Requests to other services</h2>
         <p>The site is hosted on GitHub Pages. Opening a page makes your browser contact GitHub, and the wall loads data and drawings from Supabase. Star counts are loaded from the GitHub API. These services may log your IP address and basic request data for security and operation. I do not use that data to track you.</p>
       </div>
 
-      <div>
+      <div class="reveal-item" style="--i: 3">
         <h2 class="text-title text-[var(--fg)] mb-2">Removal</h2>
         <p>Want a post or drawing removed? Contact me on <a class="link" href="https://github.com/alper-dev" target="_blank" rel="noreferrer">GitHub</a>.</p>
       </div>

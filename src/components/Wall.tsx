@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState, type FormEvent, type PointerEvent } from "react";
 import { createClient } from "@supabase/supabase-js";
+import { AnimatePresence, MotionConfig, motion, useReducedMotion } from "framer-motion";
 
 type WallPost = {
   id: string;
@@ -23,6 +24,10 @@ const CANVAS_H = 400;
 // and flipped to white in dark mode with CSS.
 const INK = "#000000";
 const tokenKey = (id: string) => `wall-owner:${id}`;
+const TABS = [
+  { id: "note", label: "write a note" },
+  { id: "drawing", label: "draw" },
+] as const;
 
 function newToken(): string {
   const bytes = new Uint8Array(24);
@@ -46,6 +51,7 @@ function timeAgo(iso: string): string {
 
 export default function Wall({ supabaseUrl, supabaseAnonKey }: Props) {
   const sb = useMemo(() => createClient(supabaseUrl, supabaseAnonKey), [supabaseUrl, supabaseAnonKey]);
+  const reduce = useReducedMotion();
 
   const [posts, setPosts] = useState<WallPost[]>([]);
   const [loading, setLoading] = useState(true);
@@ -62,6 +68,7 @@ export default function Wall({ supabaseUrl, supabaseAnonKey }: Props) {
   const [deleteError, setDeleteError] = useState<string | null>(null);
   const [pendingDelete, setPendingDelete] = useState<WallPost | null>(null);
 
+  const dialogOpener = useRef<HTMLElement | null>(null);
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const drawingRef = useRef(false);
   const lastPoint = useRef<{ x: number; y: number } | null>(null);
@@ -128,20 +135,33 @@ export default function Wall({ supabaseUrl, supabaseAnonKey }: Props) {
       if (e.key === "Escape") setPendingDelete(null);
     };
     window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
+    return () => {
+      window.removeEventListener("keydown", onKey);
+      // Put focus back on the button that opened the dialog (if it still exists).
+      const opener = dialogOpener.current;
+      dialogOpener.current = null;
+      if (opener && document.contains(opener)) opener.focus();
+    };
   }, [pendingDelete]);
 
-  function clearCanvas() {
+  function clearCanvas(feedback = false) {
     const canvas = canvasRef.current;
     if (!canvas) return;
     const ctx = canvas.getContext("2d");
     if (!ctx) return;
     ctx.clearRect(0, 0, CANVAS_W, CANVAS_H);
     setHasDrawing(false);
+    if (feedback && !reduce && typeof canvas.animate === "function") {
+      canvas.animate([{ opacity: 0.3 }, { opacity: 1 }], {
+        duration: 280,
+        easing: "cubic-bezier(0.22, 1, 0.36, 1)",
+      });
+    }
   }
 
   useEffect(() => {
     if (tab === "drawing") clearCanvas();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [tab]);
 
   function pointFromEvent(e: PointerEvent<HTMLCanvasElement>) {
@@ -313,195 +333,255 @@ export default function Wall({ supabaseUrl, supabaseAnonKey }: Props) {
   }
 
   return (
-    <div className="font-sans">
-      {/* Composer */}
-      <div className="border border-[var(--rule)] p-4">
-        <div className="flex items-center gap-5 text-[13px] font-medium mb-4">
-          <button
-            type="button"
-            onClick={() => { setTab("note"); setSubmitError(null); }}
-            className={tab === "note"
-              ? "text-[var(--fg)] underline decoration-[var(--link)] decoration-2 underline-offset-[6px]"
-              : "text-[var(--fg-faint)] hover:text-[var(--fg-soft)] transition-colors"}
-          >
-            write a note
-          </button>
-          <button
-            type="button"
-            onClick={() => { setTab("drawing"); setSubmitError(null); }}
-            className={tab === "drawing"
-              ? "text-[var(--fg)] underline decoration-[var(--link)] decoration-2 underline-offset-[6px]"
-              : "text-[var(--fg-faint)] hover:text-[var(--fg-soft)] transition-colors"}
-          >
-            draw
-          </button>
-        </div>
-
-        <input
-          type="text"
-          value={hp}
-          onChange={(e) => setHp(e.target.value)}
-          name="website"
-          tabIndex={-1}
-          autoComplete="off"
-          aria-hidden="true"
-          className="hidden"
-        />
-
-        <input
-          type="text"
-          value={name}
-          onChange={(e) => setName(e.target.value)}
-          maxLength={MAX_NAME}
-          placeholder="name (optional)"
-          aria-label="Your name"
-          className="w-full bg-transparent border border-[var(--rule)] px-3 py-2 mb-3 font-sans text-[13px] text-[var(--fg)] placeholder:text-[var(--fg-faint)] caret-[var(--link)] outline-none focus:border-[var(--fg-soft)]"
-        />
-
-        {tab === "note" ? (
-          <form onSubmit={submitNote} className="space-y-3">
-            <textarea
-              value={note}
-              onChange={(e) => setNote(e.target.value)}
-              maxLength={MAX_NOTE}
-              rows={3}
-              placeholder="Leave a note…"
-              className="w-full bg-transparent border border-[var(--rule)] p-3 font-serif text-[17px] leading-[1.55] text-[var(--fg)] placeholder:text-[var(--fg-faint)] caret-[var(--link)] outline-none focus:border-[var(--fg-soft)] resize-y"
-            />
-            <div className="flex items-center justify-between">
-              <span className="font-mono text-[11px] text-[var(--fg-faint)] tabular">{note.length}/{MAX_NOTE}</span>
-              <button
-                type="submit"
-                disabled={submitting || !note.trim()}
-                className="text-[12px] font-medium link disabled:opacity-40 disabled:cursor-not-allowed"
-              >
-                {submitting ? "posting…" : "post note"}
-              </button>
-            </div>
-          </form>
-        ) : (
-          <div className="space-y-3">
-            <canvas
-              ref={canvasRef}
-              width={CANVAS_W}
-              height={CANVAS_H}
-              onPointerDown={onPointerDown}
-              onPointerMove={onPointerMove}
-              onPointerUp={onPointerUp}
-              onPointerCancel={onPointerUp}
-              className="w-full h-auto border border-[var(--rule)] touch-none cursor-pencil dark:invert"
-            />
-            <div className="flex items-center justify-between">
-              <button
-                type="button"
-                onClick={clearCanvas}
-                className="text-[12px] font-medium text-[var(--fg-faint)] hover:text-[var(--fg)] transition-colors"
-              >
-                clear
-              </button>
-              <button
-                type="button"
-                onClick={submitDrawing}
-                disabled={submitting || !hasDrawing}
-                className="text-[12px] font-medium link disabled:opacity-40 disabled:cursor-not-allowed"
-              >
-                {submitting ? "posting…" : "post drawing"}
-              </button>
-            </div>
+    <MotionConfig reducedMotion="user">
+      <div className="font-sans">
+        {/* Composer */}
+        <div className="border border-[var(--rule)] p-4 transition-colors duration-300 focus-within:border-[var(--fg-faint)]">
+          <div className="flex items-center gap-5 text-[13px] font-medium mb-4">
+            {TABS.map((t) => {
+              const active = tab === t.id;
+              return (
+                <button
+                  key={t.id}
+                  type="button"
+                  aria-pressed={active}
+                  onClick={() => { setTab(t.id); setSubmitError(null); }}
+                  className={`relative pb-2 -mb-2 transition-colors duration-300 ${
+                    active
+                      ? "text-[var(--fg)]"
+                      : "text-[var(--fg-faint)] hover:text-[var(--fg-soft)]"
+                  }`}
+                >
+                  {t.label}
+                  {active && (
+                    <motion.span
+                      layoutId="wall-tab-indicator"
+                      className="absolute left-0 right-0 bottom-0 h-[2px] bg-[var(--link)]"
+                      transition={{ type: "spring", stiffness: 480, damping: 36 }}
+                    />
+                  )}
+                </button>
+              );
+            })}
           </div>
-        )}
 
-        {submitError && (
-          <p className="text-[12px] font-medium text-[var(--link)] mt-3" role="alert">{submitError}</p>
-        )}
-      </div>
+          <input
+            type="text"
+            value={hp}
+            onChange={(e) => setHp(e.target.value)}
+            name="website"
+            tabIndex={-1}
+            autoComplete="off"
+            aria-hidden="true"
+            className="hidden"
+          />
 
-      {deleteError && (
-        <p className="text-[12px] font-medium text-[var(--link)] mt-6" role="alert">{deleteError}</p>
-      )}
+          <input
+            type="text"
+            value={name}
+            onChange={(e) => setName(e.target.value)}
+            maxLength={MAX_NAME}
+            placeholder="name (optional)"
+            aria-label="Your name"
+            className="w-full bg-transparent border border-[var(--rule)] px-3 py-2 mb-3 font-sans text-[13px] text-[var(--fg)] placeholder:text-[var(--fg-faint)] caret-[var(--link)] outline-none transition-colors duration-200 focus:border-[var(--fg-soft)]"
+          />
 
-      {/* Posts */}
-      {loading ? (
-        <p className="font-mono text-[11px] uppercase tracking-[0.12em] text-[var(--fg-faint)] mt-6">Loading…</p>
-      ) : loadError ? (
-        <div className="text-[14px] text-[var(--fg-soft)] mt-6">
-          <span>{loadError}</span>{" "}
-          <button type="button" onClick={loadPosts} className="text-[14px] font-medium link">retry</button>
-        </div>
-      ) : posts.length === 0 ? (
-        <p className="font-serif text-[17px] italic text-[var(--fg-soft)] mt-6">No posts yet. Be the first.</p>
-      ) : (
-        <ul className="grid sm:grid-cols-2 gap-4 mt-6">
-          {posts.map((p) => (
-            <li key={p.id} className="border border-[var(--rule)] p-4">
-              {p.kind === "note" ? (
-                <p className="font-serif text-[17px] leading-[1.55] text-[var(--fg)] whitespace-pre-wrap break-words">{p.body}</p>
-              ) : (
-                <img
-                  src={imageUrl(p.drawing_path!)}
-                  alt="A drawing from a visitor"
-                  loading="lazy"
-                  className="w-full h-auto border border-[var(--rule)] dark:invert"
+          <div key={tab} className="panel-in">
+            {tab === "note" ? (
+              <form onSubmit={submitNote} className="space-y-3">
+                <textarea
+                  value={note}
+                  onChange={(e) => setNote(e.target.value)}
+                  maxLength={MAX_NOTE}
+                  rows={3}
+                  placeholder="Leave a note…"
+                  className="w-full bg-transparent border border-[var(--rule)] p-3 font-serif text-[17px] leading-[1.55] text-[var(--fg)] placeholder:text-[var(--fg-faint)] caret-[var(--link)] outline-none transition-colors duration-200 focus:border-[var(--fg-soft)] resize-y"
                 />
-              )}
-              <div className="flex items-center justify-between mt-3">
-                <span className="flex items-baseline gap-2">
-                  <span className="font-sans text-[12px] font-medium text-[var(--fg-soft)] break-words">
-                    ~ {p.author ?? "anonymous"}
-                  </span>
-                  <span className="font-mono text-[11px] text-[var(--fg-faint)] tabular">{timeAgo(p.created_at)}</span>
-                </span>
-                {owned[p.id] && (
+                <div className="flex items-center justify-between">
+                  <span className="font-mono text-[11px] text-[var(--fg-faint)] tabular">{note.length}/{MAX_NOTE}</span>
+                  <button
+                    type="submit"
+                    disabled={submitting || !note.trim()}
+                    className="link btn-press text-[12px] font-medium disabled:opacity-40 disabled:cursor-not-allowed"
+                  >
+                    {submitting ? "posting…" : "post note"}
+                  </button>
+                </div>
+              </form>
+            ) : (
+              <div className="space-y-3">
+                <canvas
+                  ref={canvasRef}
+                  width={CANVAS_W}
+                  height={CANVAS_H}
+                  onPointerDown={onPointerDown}
+                  onPointerMove={onPointerMove}
+                  onPointerUp={onPointerUp}
+                  onPointerCancel={onPointerUp}
+                  className="w-full h-auto border border-[var(--rule)] touch-none cursor-pencil dark:invert"
+                />
+                <div className="flex items-center justify-between">
                   <button
                     type="button"
-                    onClick={() => setPendingDelete(p)}
-                    disabled={deleting === p.id}
-                    className="font-sans text-[11px] font-medium text-[var(--fg-faint)] hover:text-[var(--link)] transition-colors disabled:opacity-40 disabled:cursor-not-allowed"
+                    onClick={() => clearCanvas(true)}
+                    disabled={!hasDrawing}
+                    className="btn-press text-[12px] font-medium text-[var(--fg-faint)] hover:text-[var(--fg)] transition-colors disabled:opacity-40 disabled:cursor-not-allowed"
                   >
-                    {deleting === p.id ? "deleting…" : "delete"}
+                    clear
                   </button>
-                )}
+                  <button
+                    type="button"
+                    onClick={submitDrawing}
+                    disabled={submitting || !hasDrawing}
+                    className="link btn-press text-[12px] font-medium disabled:opacity-40 disabled:cursor-not-allowed"
+                  >
+                    {submitting ? "posting…" : "post drawing"}
+                  </button>
+                </div>
               </div>
-            </li>
-          ))}
-        </ul>
-      )}
+            )}
+          </div>
 
-      {pendingDelete && (
-        <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 px-6"
-          onClick={() => setPendingDelete(null)}
-        >
-          <div
-            role="dialog"
-            aria-modal="true"
-            aria-labelledby="delete-post-title"
-            className="w-full max-w-sm bg-[var(--bg)] border border-[var(--rule)] p-5"
-            onClick={(e) => e.stopPropagation()}
-          >
-            <h2 id="delete-post-title" className="text-title text-[var(--fg)] mb-2">Delete this post?</h2>
-            <p className="text-[14px] text-[var(--fg-soft)] leading-[1.5] mb-5">
-              This removes it from the wall for everyone. It cannot be undone.
-            </p>
-            <div className="flex items-center justify-end gap-5 font-sans text-[13px] font-medium">
-              <button
-                type="button"
-                onClick={() => setPendingDelete(null)}
-                className="text-[var(--fg-faint)] hover:text-[var(--fg)] transition-colors"
-              >
-                cancel
-              </button>
-              <button
-                type="button"
-                onClick={() => deletePost(pendingDelete)}
-                className="link"
-              >
-                delete
-              </button>
+          {submitError && (
+            <p className="text-[12px] font-medium text-[var(--link)] mt-3 panel-in" role="alert">{submitError}</p>
+          )}
+        </div>
+
+        {deleteError && (
+          <p className="text-[12px] font-medium text-[var(--link)] mt-6 panel-in" role="alert">{deleteError}</p>
+        )}
+
+        {/* Posts */}
+        {loading ? (
+          <div role="status" className="mt-6">
+            <span className="sr-only">Loading wall posts…</span>
+            <div aria-hidden="true" className="grid sm:grid-cols-2 gap-4">
+              {[0, 1].map((i) => (
+                <div key={i} className="border border-[var(--rule)] p-4 motion-safe:animate-pulse">
+                  <div className="h-3 w-4/5 bg-[var(--rule)]" />
+                  <div className="h-3 w-3/5 bg-[var(--rule)] mt-2.5" />
+                  <div className="h-2.5 w-1/3 bg-[var(--rule)] mt-5 opacity-70" />
+                </div>
+              ))}
             </div>
           </div>
-        </div>
-      )}
-    </div>
+        ) : loadError ? (
+          <div className="text-[14px] text-[var(--fg-soft)] mt-6 panel-in">
+            <span>{loadError}</span>{" "}
+            <button type="button" onClick={loadPosts} className="text-[14px] font-medium link btn-press">retry</button>
+          </div>
+        ) : posts.length === 0 ? (
+          <p className="font-serif text-[17px] italic text-[var(--fg-soft)] mt-6 panel-in">No posts yet. Be the first.</p>
+        ) : (
+          <ul className="grid sm:grid-cols-2 gap-4 mt-6">
+            <AnimatePresence>
+              {posts.map((p, i) => (
+                <motion.li
+                  key={p.id}
+                  layout="position"
+                  initial={{ opacity: 0, y: 18, scale: 0.98 }}
+                  whileInView={{
+                    opacity: 1,
+                    y: 0,
+                    scale: 1,
+                    transition: {
+                      type: "spring",
+                      stiffness: 240,
+                      damping: 26,
+                      delay: reduce ? 0 : Math.min(i, 6) * 0.055,
+                    },
+                  }}
+                  viewport={{ once: true, amount: 0.12 }}
+                  exit={{ opacity: 0, scale: 0.95, y: -6, transition: { duration: 0.18, ease: "easeIn" } }}
+                  transition={{ layout: { type: "spring", stiffness: 340, damping: 34 } }}
+                  className="border border-[var(--rule)] p-4"
+                >
+                  {p.kind === "note" ? (
+                    <p className="font-serif text-[17px] leading-[1.55] text-[var(--fg)] whitespace-pre-wrap break-words">{p.body}</p>
+                  ) : (
+                    <img
+                      src={imageUrl(p.drawing_path!)}
+                      alt="A drawing from a visitor"
+                      loading="lazy"
+                      className="w-full h-auto border border-[var(--rule)] dark:invert"
+                    />
+                  )}
+                  <div className="flex items-center justify-between mt-3">
+                    <span className="flex items-baseline gap-2">
+                      <span className="font-sans text-[12px] font-medium text-[var(--fg-soft)] break-words">
+                        ~ {p.author ?? "anonymous"}
+                      </span>
+                      <span className="font-mono text-[11px] text-[var(--fg-faint)] tabular">{timeAgo(p.created_at)}</span>
+                    </span>
+                    {owned[p.id] && (
+                      <button
+                        type="button"
+                        onClick={(e) => {
+                          dialogOpener.current = e.currentTarget;
+                          setPendingDelete(p);
+                        }}
+                        disabled={deleting === p.id}
+                        aria-label={`Delete post by ${p.author ?? "anonymous"}`}
+                        className="btn-press font-sans text-[11px] font-medium text-[var(--fg-faint)] hover:text-[var(--link)] transition-colors disabled:opacity-40 disabled:cursor-not-allowed"
+                      >
+                        {deleting === p.id ? "deleting…" : "delete"}
+                      </button>
+                    )}
+                  </div>
+                </motion.li>
+              ))}
+            </AnimatePresence>
+          </ul>
+        )}
+
+        <AnimatePresence>
+          {pendingDelete && (
+            <motion.div
+              key="delete-backdrop"
+              className="fixed inset-0 z-50 flex items-center justify-center bg-black/45 px-6 backdrop-blur-[2px]"
+              onClick={() => setPendingDelete(null)}
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1 }}
+              exit={{ opacity: 0, transition: { duration: 0.16, ease: "easeIn" } }}
+              transition={{ duration: 0.22, ease: "easeOut" }}
+            >
+              <motion.div
+                role="dialog"
+                aria-modal="true"
+                aria-labelledby="delete-post-title"
+                className="w-full max-w-sm bg-[var(--bg)] border border-[var(--rule)] p-5 shadow-[0_30px_70px_-24px_rgba(0,0,0,0.55)]"
+                onClick={(e) => e.stopPropagation()}
+                initial={{ opacity: 0, y: 16, scale: 0.95 }}
+                animate={{ opacity: 1, y: 0, scale: 1 }}
+                exit={{ opacity: 0, y: 10, scale: 0.97, transition: { duration: 0.14, ease: "easeIn" } }}
+                transition={{ type: "spring", stiffness: 380, damping: 30, mass: 0.8 }}
+              >
+                <h2 id="delete-post-title" className="text-title text-[var(--fg)] mb-2">Delete this post?</h2>
+                <p className="text-[14px] text-[var(--fg-soft)] leading-[1.5] mb-5">
+                  This removes it from the wall for everyone. It cannot be undone.
+                </p>
+                <div className="flex items-center justify-end gap-5 font-sans text-[13px] font-medium">
+                  <button
+                    autoFocus
+                    type="button"
+                    onClick={() => setPendingDelete(null)}
+                    className="btn-press text-[var(--fg-faint)] hover:text-[var(--fg)] transition-colors"
+                  >
+                    cancel
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => deletePost(pendingDelete)}
+                    className="link btn-press"
+                  >
+                    delete
+                  </button>
+                </div>
+              </motion.div>
+            </motion.div>
+          )}
+        </AnimatePresence>
+      </div>
+    </MotionConfig>
   );
 }

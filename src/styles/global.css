@@ -40,6 +40,10 @@
   --fg-faint: #6b675f;
   --rule: #ded8cc;
   --link: #b14619;
+
+  /* Shared motion curves. */
+  --ease-out-expo: cubic-bezier(0.16, 1, 0.3, 1);
+  --ease-out-quint: cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 .dark {
@@ -116,32 +120,326 @@ select {
   cursor: pointer;
 }
 
+.tabular { font-variant-numeric: tabular-nums; }
+
+/* Quiet press feedback for text buttons. Defined before .link so a
+   .link.btn-press keeps the link's own transition list (which includes
+   transform). */
+.btn-press {
+  transition:
+    transform 0.18s var(--ease-out-quint),
+    color 0.3s ease,
+    opacity 0.2s ease;
+}
+.btn-press:active:not(:disabled) {
+  transform: scale(0.95);
+}
+
+/* Inline links: a faint accent hairline at rest that thickens and warms on hover. */
 .link {
   color: var(--fg);
   text-decoration: underline;
-  text-decoration-color: var(--link);
+  text-decoration-color: color-mix(in srgb, var(--link) 55%, transparent);
   text-decoration-thickness: 1px;
   text-underline-offset: 4px;
-  transition: text-decoration-thickness 0.15s ease, color 0.15s ease;
+  transition:
+    color 0.3s var(--ease-out-quint),
+    text-decoration-color 0.3s var(--ease-out-quint),
+    text-decoration-thickness 0.3s var(--ease-out-quint),
+    text-underline-offset 0.3s var(--ease-out-quint),
+    transform 0.18s var(--ease-out-quint);
 }
-.link:hover { text-decoration-thickness: 2px; color: var(--link); }
+.link:hover {
+  color: var(--link);
+  text-decoration-color: var(--link);
+  text-decoration-thickness: 2px;
+  text-underline-offset: 5px;
+}
 
-.tabular { font-variant-numeric: tabular-nums; }
+/* ------------------------------------------------------------------ */
+/* Theme toggle                                                        */
+/* Icon and label show what the next click switches to. Both are driven */
+/* by the .dark class on <html>, so they are correct on first paint.    */
+/* ------------------------------------------------------------------ */
+.theme-toggle {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  height: 2.5rem;
+  padding: 0 1rem 0 0.75rem;
+  border: 1px solid var(--rule);
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--bg) 65%, transparent);
+  color: var(--fg-soft);
+  font-family: var(--font-sans);
+  font-size: 12px;
+  font-weight: 500;
+  letter-spacing: 0.02em;
+  transition:
+    transform 0.18s var(--ease-out-quint),
+    color 0.3s ease,
+    border-color 0.3s ease,
+    background-color 0.3s ease;
+}
+/* Invisible hit area: keeps the touch target comfortable on phones. */
+.theme-toggle::after {
+  content: "";
+  position: absolute;
+  inset: -6px;
+}
+.theme-toggle:hover {
+  border-color: var(--fg-faint);
+  color: var(--fg);
+}
+.theme-toggle:active { transform: scale(0.95); }
 
-/* Hero */
+.theme-icon {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 1rem;
+  height: 1rem;
+  color: var(--link);
+}
+.theme-icon > span {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  transition:
+    opacity 0.3s ease,
+    transform 0.55s var(--ease-out-quint);
+}
+.theme-label {
+  display: grid;
+  overflow: hidden;
+  line-height: 1;
+}
+.theme-label > span {
+  grid-area: 1 / 1;
+  transition:
+    opacity 0.25s ease,
+    transform 0.4s var(--ease-out-quint);
+}
+/* Light (default): moon + "dark". */
+.theme-toggle .t-moon,
+.theme-toggle .t-dark { opacity: 1; transform: none; }
+.theme-toggle .t-sun { opacity: 0; transform: rotate(-90deg) scale(0.4); }
+.theme-toggle .t-light { opacity: 0; transform: translateY(-70%); }
+/* Dark: sun + "light". */
+.dark .theme-toggle .t-moon { opacity: 0; transform: rotate(90deg) scale(0.4); }
+.dark .theme-toggle .t-sun { opacity: 1; transform: none; }
+.dark .theme-toggle .t-dark { opacity: 0; transform: translateY(70%); }
+.dark .theme-toggle .t-light { opacity: 1; transform: none; }
+
+/* ------------------------------------------------------------------ */
+/* Ambient layer: a barely-there paper grain over the whole page.      */
+/* ------------------------------------------------------------------ */
+body::after {
+  content: "";
+  position: fixed;
+  inset: 0;
+  z-index: 40;
+  pointer-events: none;
+  opacity: 0.05;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.82' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix type='saturate' values='0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+  background-size: 180px 180px;
+}
+.dark body::after { opacity: 0.07; }
+
+/* Reading progress hairline at the very top of the viewport. */
+.read-progress {
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 2px;
+  z-index: 45;
+  pointer-events: none;
+  transform-origin: 0 50%;
+  transform: scaleX(0);
+  opacity: 0;
+  background: linear-gradient(90deg, color-mix(in srgb, var(--link) 55%, transparent), var(--link));
+  transition: opacity 0.4s ease;
+}
+.read-progress.visible { opacity: 1; }
+
+/* ------------------------------------------------------------------ */
+/* Hero                                                                */
+/* ------------------------------------------------------------------ */
 .hero-wrap {
   position: relative;
+  overflow: hidden;
 }
 
-/* First-paint entrance */
-@keyframes appear {
-  from { opacity: 0; transform: translateY(8px); }
+/* Warm, slow-drifting glow behind the hero. Keeps the paper from feeling flat. */
+.hero-wrap::before {
+  content: "";
+  position: absolute;
+  inset: -12% -8%;
+  z-index: 0;
+  pointer-events: none;
+  background:
+    radial-gradient(38% 42% at 78% 30%, color-mix(in srgb, var(--link) 15%, transparent), transparent 70%),
+    radial-gradient(46% 46% at 10% 6%, color-mix(in srgb, var(--fg) 4%, transparent), transparent 70%);
+  animation: glow-drift 28s ease-in-out infinite alternate;
+}
+.dark .hero-wrap::before {
+  background:
+    radial-gradient(38% 42% at 78% 30%, color-mix(in srgb, var(--link) 17%, transparent), transparent 70%),
+    radial-gradient(46% 46% at 10% 6%, color-mix(in srgb, #ffffff 5%, transparent), transparent 70%);
+}
+@keyframes glow-drift {
+  from { transform: translate3d(-1.5%, -1%, 0) scale(1); }
+  to   { transform: translate3d(1.5%, 1.5%, 0) scale(1.05); }
+}
+
+/* First-paint entrance. Delay per element comes from --d. */
+@keyframes rise {
+  from { opacity: 0; transform: translate3d(0, 14px, 0); }
   to   { opacity: 1; transform: none; }
 }
-.appear      { animation: appear 0.8s ease both; }
-.appear-1    { animation: appear 0.8s ease both; animation-delay: 0.10s; }
-.appear-2    { animation: appear 0.8s ease both; animation-delay: 0.20s; }
-.appear-3    { animation: appear 0.8s ease both; animation-delay: 0.30s; }
+.enter {
+  animation: rise 0.9s var(--ease-out-quint) both;
+  animation-delay: var(--d, 0ms);
+}
+
+/* Masked line reveal for the hero title. The padding keeps descenders and
+   italic overhang from being clipped while the line is hidden. */
+@keyframes line-rise {
+  from { transform: translate3d(0, 128%, 0) rotate(2deg); }
+  to   { transform: none; }
+}
+.line-mask {
+  display: block;
+  overflow: hidden;
+  padding: 0.06em 0.12em 0.18em 0;
+  margin: -0.06em -0.12em -0.18em 0;
+}
+.line-inner {
+  display: block;
+  transform-origin: 0 50%;
+  animation: line-rise 1.05s var(--ease-out-expo) both;
+  animation-delay: var(--d, 0ms);
+}
+
+/* ------------------------------------------------------------------ */
+/* Scroll reveals                                                      */
+/* Only hidden when JS is running (html.js), so content is never lost   */
+/* without JS. IntersectionObserver adds .in to the group/section.      */
+/* ------------------------------------------------------------------ */
+html.js .reveal,
+html.js .reveal-item {
+  opacity: 0;
+  transform: translate3d(0, 18px, 0);
+  transition:
+    opacity 0.8s var(--ease-out-quint),
+    transform 0.8s var(--ease-out-quint);
+  transition-delay: calc(var(--i, 0) * 70ms);
+}
+html.js .reveal.in,
+html.js .reveal-group.in .reveal-item {
+  opacity: 1;
+  transform: none;
+}
+
+/* The hairline on top of each section draws left-to-right as it arrives. */
+.section { position: relative; }
+.section::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 1px;
+  background: var(--rule);
+  transform-origin: 0 50%;
+}
+html.js .section::before {
+  transform: scaleX(0);
+  transition: transform 1.1s var(--ease-out-quint) 0.05s;
+}
+html.js .section.in::before { transform: scaleX(1); }
+
+/* The little accent dash in front of an eyebrow draws in with its label. */
+html.js .reveal-group .eyebrow::before,
+html.js .reveal .eyebrow::before {
+  transform: scaleX(0);
+  transform-origin: 0 50%;
+  transition: transform 0.9s var(--ease-out-quint);
+  transition-delay: calc(var(--i, 0) * 70ms + 140ms);
+}
+html.js .reveal-group.in .eyebrow::before,
+html.js .reveal.in .eyebrow::before {
+  transform: scaleX(1);
+}
+
+/* ------------------------------------------------------------------ */
+/* Work rows                                                           */
+/* ------------------------------------------------------------------ */
+.work-row {
+  position: relative;
+  transition:
+    transform 0.45s var(--ease-out-quint),
+    background-color 0.35s ease;
+}
+/* Accent bar that grows from the middle on hover. */
+.work-row::before {
+  content: "";
+  position: absolute;
+  left: 0;
+  top: 0;
+  bottom: 0;
+  width: 2px;
+  background: var(--link);
+  transform: scaleY(0);
+  transform-origin: 50% 50%;
+  transition: transform 0.45s var(--ease-out-quint);
+}
+.work-arrow {
+  display: inline-block;
+  color: var(--link);
+  opacity: 0;
+  transform: translate(-4px, 4px);
+  transition:
+    opacity 0.3s ease,
+    transform 0.45s var(--ease-out-quint);
+}
+/* Hover effects only on devices that really hover (no sticky tap states). */
+@media (hover: hover) {
+  .work-row:hover {
+    transform: translateX(4px);
+    background-color: color-mix(in srgb, var(--link) 5%, transparent);
+  }
+  .work-row:hover::before { transform: scaleY(1); }
+  .group:hover .work-arrow {
+    opacity: 1;
+    transform: none;
+  }
+}
+.group:focus-visible .work-arrow {
+  opacity: 1;
+  transform: none;
+}
+
+/* Small entrance for swapped-in wall panels and empty states. */
+@keyframes panel-in {
+  from { opacity: 0; transform: translate3d(0, 6px, 0); }
+  to   { opacity: 1; transform: none; }
+}
+.panel-in {
+  animation: panel-in 0.32s var(--ease-out-quint) both;
+}
+
+/* Theme switch: a circular wipe from the toggle button (View Transitions API). */
+::view-transition-old(root),
+::view-transition-new(root) {
+  animation: none;
+  mix-blend-mode: normal;
+}
+::view-transition-old(root) { z-index: 1; }
+::view-transition-new(root) { z-index: 2; }
 
 /* Scrollbar */
 ::-webkit-scrollbar {
@@ -164,6 +462,39 @@ select {
   scrollbar-color: var(--fg-faint) transparent;
 }
 
-/* Reveal on scroll for sections below the fold */
-.reveal { opacity: 0; transform: translateY(12px); transition: opacity .7s ease, transform .7s ease; }
-.reveal.in { opacity: 1; transform: none; }
+/* ------------------------------------------------------------------ */
+/* Reduced motion: keep the content, drop the movement.                */
+/* (Framer Motion islands handle this through MotionConfig.)           */
+/* ------------------------------------------------------------------ */
+@media (prefers-reduced-motion: reduce) {
+  html.js .reveal,
+  html.js .reveal-item {
+    opacity: 1;
+    transform: none;
+    transition: none;
+  }
+  html.js .section::before,
+  html.js .reveal-group .eyebrow::before,
+  html.js .reveal .eyebrow::before {
+    transform: none;
+    transition: none;
+  }
+  .enter,
+  .line-inner,
+  .panel-in,
+  .hero-wrap::before {
+    animation: none;
+  }
+  .work-row:hover { transform: none; }
+  .work-row::before { transition: none; }
+  .work-arrow { transform: none; }
+  .btn-press:active:not(:disabled) { transform: none; }
+  .theme-toggle { transition: color 0.3s ease, border-color 0.3s ease, background-color 0.3s ease; }
+  .theme-toggle:active { transform: none; }
+  .theme-icon > span,
+  .theme-label > span { transition: opacity 0.2s ease; }
+  .theme-toggle .t-sun,
+  .theme-toggle .t-light { transform: none; }
+  .dark .theme-toggle .t-moon,
+  .dark .theme-toggle .t-dark { transform: none; }
+}

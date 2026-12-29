@@ -11,7 +11,7 @@ const wallEnabled = Boolean(wall.supabaseUrl && wall.supabaseAnonKey);
 
   {/* HERO */}
   <section class="hero-wrap">
-    <header class="relative z-10 max-w-[1200px] mx-auto px-6 md:px-10 pt-8 flex items-center justify-between">
+    <header class="enter relative z-10 max-w-[1200px] mx-auto px-6 md:px-10 pt-8 flex items-center justify-between" style="--d: 40ms">
       <span class="font-sans text-[13px] font-medium tracking-[0.02em] text-[var(--fg-soft)]">
         {site.domain}
       </span>
@@ -19,50 +19,54 @@ const wallEnabled = Boolean(wall.supabaseUrl && wall.supabaseAnonKey);
     </header>
 
     <div class="relative z-10 max-w-[1200px] mx-auto px-6 md:px-10 pt-24 md:pt-32 pb-24">
-      <h1 class="appear-1 max-w-[20ch] text-display">
-        {site.name},<br/>
-        <span class="italic text-[var(--link)]">shipping software.</span>
+      <h1 class="max-w-[20ch] text-display">
+        <span class="line-mask">
+          <span class="line-inner" style="--d: 110ms">{site.name},</span>
+        </span>
+        <span class="line-mask">
+          <span class="line-inner italic text-[var(--link)]" style="--d: 240ms">shipping software.</span>
+        </span>
       </h1>
-      <p class="appear-2 mt-8 max-w-[46ch] text-lede text-[var(--fg-soft)]">
+      <p class="enter mt-8 max-w-[46ch] text-lede text-[var(--fg-soft)]" style="--d: 500ms">
         {site.intro}
       </p>
     </div>
   </section>
 
   {/* CONTENT */}
-  <main class="max-w-[640px] mx-auto px-6 pb-32">
+  <main class="relative z-10 max-w-[640px] mx-auto px-6 pb-32">
 
     {/* Now */}
-    <section class="reveal py-14 border-t border-[var(--rule)]">
-      <div class="eyebrow mb-5">
+    <section class="section reveal-group py-14">
+      <div class="eyebrow mb-5 reveal-item" style="--i: 0">
         {site.labels.now}
       </div>
-      <p class="text-lede text-[var(--fg)]">{site.now}</p>
+      <p class="reveal-item text-lede text-[var(--fg)]" style="--i: 1">{site.now}</p>
     </section>
 
     {/* Work */}
-    <section class="reveal py-14 border-t border-[var(--rule)]">
-      <div class="eyebrow mb-5">
+    <section class="section reveal-group py-14">
+      <div class="eyebrow mb-5 reveal-item" style="--i: 0">
         {site.labels.selectedWork}
       </div>
       <ul>
-        {projectsData.map((p: any) => {
+        {projectsData.map((p: any, i: number) => {
           const liveHref: string | undefined = p.links?.live;
           const status: string | undefined = p.status;
-          const rowClass = "grid grid-cols-[3.5rem_1fr_auto] gap-4 items-baseline py-5 border-t border-[var(--rule)] first:border-t-0 -mx-2 px-2 transition-colors";
+          const rowClass = `grid grid-cols-[3.5rem_1fr_auto] gap-4 items-baseline py-5 px-2 -mx-2 ${i > 0 ? "border-t border-[var(--rule)]" : ""}`;
           return (
-            <li>
+            <li class="reveal-item" style={`--i: ${i + 1}`}>
               {liveHref ? (
                 <a href={liveHref} target="_blank" rel="noreferrer"
-                   class={`group ${rowClass} hover:bg-[color-mix(in_srgb,var(--fg)_4%,transparent)]`}>
-                  <span class="font-mono text-[13px] font-medium text-[var(--fg-faint)] tabular">{p.year}</span>
+                   class={`work-row group ${rowClass}`}>
+                  <span class="font-mono text-[13px] font-medium text-[var(--fg-faint)] tabular transition-colors duration-300 group-hover:text-[var(--fg-soft)]">{p.year}</span>
                   <div>
-                    <div class="text-title text-balance text-[var(--fg)] transition-colors group-hover:text-[var(--link)]">{p.title}</div>
-                    <div class="text-[16px] text-[var(--fg-soft)] leading-[1.5] mt-1.5">{p.summary}</div>
+                    <div class="text-title text-balance text-[var(--fg)] transition-colors duration-300 group-hover:text-[var(--link)]">{p.title}</div>
+                    <div class="text-[16px] text-[var(--fg-soft)] leading-[1.5] mt-1.5 transition-colors duration-300 group-hover:text-[var(--fg)]">{p.summary}</div>
                   </div>
                   <span class="flex items-baseline gap-2 font-sans text-[12px] text-[var(--fg-faint)] whitespace-nowrap">
                     {p.repo && <span class="tabular" data-repo={p.repo}></span>}
-                    <span class="opacity-0 group-hover:opacity-100 transition-opacity">↗</span>
+                    <span class="work-arrow" aria-hidden="true">↗</span>
                   </span>
                 </a>
               ) : (
@@ -83,36 +87,38 @@ const wallEnabled = Boolean(wall.supabaseUrl && wall.supabaseAnonKey);
 
     {/* Wall */}
     {wallEnabled && (
-      <section class="reveal py-14 border-t border-[var(--rule)]">
-        <div class="eyebrow mb-5">
+      <section class="section reveal-group py-14">
+        <div class="eyebrow mb-5 reveal-item" style="--i: 0">
           {site.labels.wall}
         </div>
-        <Wall client:only="react" supabaseUrl={wall.supabaseUrl} supabaseAnonKey={wall.supabaseAnonKey} />
+        <div class="reveal-item" style="--i: 1">
+          <Wall client:only="react" supabaseUrl={wall.supabaseUrl} supabaseAnonKey={wall.supabaseAnonKey} />
+        </div>
       </section>
     )}
 
     {/* About */}
-    <section class="reveal py-14 border-t border-[var(--rule)]">
-      <div class="eyebrow mb-5">
+    <section class="section reveal-group py-14">
+      <div class="eyebrow mb-5 reveal-item" style="--i: 0">
         {site.labels.about}
       </div>
       <div class="space-y-5 text-[19px] leading-[1.65] text-[var(--fg-soft)]">
-        {site.about.map((para, i) => (
-          <p class={i === 0 ? "text-[var(--fg)]" : undefined}>{para}</p>
+        {site.about.map((para: string, i: number) => (
+          <p class={i === 0 ? "text-[var(--fg)] reveal-item" : "reveal-item"} style={`--i: ${i + 1}`}>{para}</p>
         ))}
       </div>
     </section>
 
     {/* Elsewhere */}
-    <section class="reveal py-14 border-t border-[var(--rule)]">
-      <div class="eyebrow mb-5">
+    <section class="section reveal-group py-14">
+      <div class="eyebrow mb-5 reveal-item" style="--i: 0">
         {site.labels.contact}
       </div>
       <ul class="font-sans text-[15px] space-y-2">
-        {site.socials.map((s: any) => {
+        {site.socials.map((s: any, i: number) => {
           const display = s.text ?? s.href?.replace(/^https?:\/\/(www\.)?/, "").replace(/^mailto:/, "") ?? "";
           return (
-            <li>
+            <li class="reveal-item" style={`--i: ${i + 1}`}>
               {s.href ? (
                 <a href={s.href} target="_blank" rel="noreferrer" class="link font-medium">{s.label}</a>
               ) : (
@@ -134,8 +140,15 @@ const wallEnabled = Boolean(wall.supabaseUrl && wall.supabaseAnonKey);
 
 <script>
   const CACHE_TTL = 60 * 60 * 1000;
+  const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
   const render = (el: HTMLElement, n: number) => {
     el.textContent = `★ ${n}`;
+    if (!reduced && typeof el.animate === "function") {
+      el.animate(
+        [{ opacity: 0, transform: "translateY(3px)" }, { opacity: 1, transform: "none" }],
+        { duration: 400, easing: "cubic-bezier(0.22, 1, 0.36, 1)" }
+      );
+    }
   };
   for (const el of document.querySelectorAll<HTMLElement>("[data-repo]")) {
     const repo = el.dataset.repo!;
