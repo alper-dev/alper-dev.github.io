@@ -1,0 +1,25 @@
+---
+import Base from "@/layouts/Base.astro";
+import site from "@/content/site.json";
+---
+<Base title={`404 - ${site.name}`} description="Page not found.">
+  <main class="max-w-[640px] mx-auto px-6 pt-24 md:pt-32 pb-32">
+    <div class="eyebrow enter" style="--d: 40ms">404</div>
+    <h1 class="enter mt-5 font-serif text-display mb-8" style="--d: 120ms">
+      Nothing here.
+    </h1>
+    <p class="enter text-lede text-[var(--fg-soft)] max-w-[42ch] mb-10" style="--d: 220ms">
+      This page does not exist. Maybe it moved, or the link is wrong.
+    </p>
+    <div class="enter flex flex-wrap items-center gap-6 font-sans text-[14px] font-medium" style="--d: 320ms">
+      <a class="link" href="/">← go home</a>
+      <a class="link" href="/#work">see projects</a>
+      <a class="link" href="/#wall">visit the wall</a>
+    </div>
+
+    <footer class="pt-8 mt-16 border-t border-[var(--rule)] font-sans text-[12px] tracking-[0.01em] text-[var(--fg-faint)] flex items-center justify-between gap-4">
+      <span>{site.labels.footerNote}</span>
+      <a class="link" href="/privacy">Privacy</a>
+    </footer>
+  </main>
+</Base>

@@ -45,7 +45,7 @@ const wallEnabled = Boolean(wall.supabaseUrl && wall.supabaseAnonKey);
     </section>
 
     {/* Work */}
-    <section class="section reveal-group py-14">
+    <section id="work" class="section reveal-group py-14">
       <div class="eyebrow mb-5 reveal-item" style="--i: 0">
         {site.labels.selectedWork}
       </div>
@@ -87,7 +87,7 @@ const wallEnabled = Boolean(wall.supabaseUrl && wall.supabaseAnonKey);
 
     {/* Wall */}
     {wallEnabled && (
-      <section class="section reveal-group py-14">
+      <section id="wall" class="section reveal-group py-14">
         <div class="eyebrow mb-5 reveal-item" style="--i: 0">
           {site.labels.wall}
         </div>
